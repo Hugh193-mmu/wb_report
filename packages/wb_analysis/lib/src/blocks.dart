@@ -116,7 +116,7 @@ class Fmt {
   static int ModYears(num ticks) => (ticks / 60).round();
 
   /// 工具版本号（报告页眉/页脚用）。
-  static const String version = '0.3.2';
+  static const String version = '0.3.5';
 
   /// 事件时间：60 ticks = 1 年，按每月 5 ticks 折算"年·月"（近似，1 tick ≈ 6 天）。
   static String date(num ticks) {
