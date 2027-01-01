@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wb_decoder/wb_decoder.dart';
@@ -14,13 +13,8 @@ import 'report_service.dart';
 
 /// 一键式 UI：选存档 → 生成报告 → 打开/分享。
 /// 同一套代码：Windows 桌面版 + Android 手机版（CI 分别构建）。
-void main() {
-  if (_isAndroid) {
-    // Android 上 sqlite3 需要在使用前打开随 APK 打包的 libsqlite3.so
-    applyWorkaroundToOpenSqliteOnAndroid();
-  }
-  runApp(const WbReportApp());
-}
+/// Android 的 sqlite3 动态库由依赖 sqlite3_flutter_libs 自动打包，无需手动初始化。
+void main() => runApp(const WbReportApp());
 
 bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -123,8 +117,7 @@ class _HomePageState extends State<HomePage> {
                     Text('一键生成世界报告', style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 6),
                     Text(
-                        _isAndroid
-                            ? '在文件选择器里进入 WorldBox 导出目录，把同一次导出的 map.wbox（或 .wbax）和 map_stats.s3db 一起选中（可多选、可含 map.meta、chronicle.dat、preview.png）。同一世界的多次导出可以一起选，软件会按年份自动配对，生成可用浏览器打开的 HTML 报告。' +
+                        '在文件选择器里进入 WorldBox 导出目录，把同一次导出的 map.wbox（或 .wbax）和 map_stats.s3db 一起选中（可多选、可含 map.meta、chronicle.dat、preview.png）。同一世界的多次导出可以一起选，软件会按年份自动配对，生成可用浏览器打开的 HTML 报告。' +
                                 '提示：若在"Android/data"下找不到导出文件，请先用系统文件管理器把导出文件夹复制到"下载"目录。',
                         style: Theme.of(context).textTheme.bodySmall),
                   if (!_isAndroid)
