@@ -58,6 +58,12 @@ jobs:
           flutter create --platforms=android --project-name wb_report_app --org cn.wbreport .
           # 应用显示名改为中文
           sed -i 's/android:label="wb_report_app"/android:label="WorldBox报告"/' android/app/src/main/AndroidManifest.xml
+          # 插件（file_picker 等）要求 compileSdk >= 36：安装平台并修改应用模块的 compileSdk
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null || true
+          for g in android/app/build.gradle.kts android/app/build.gradle; do
+            [ -f "$g" ] && sed -i -E 's/compileSdk[[:space:]]*=[[:space:]]*[^[:space:]]+/compileSdk = 36/; s/compileSdk[[:space:]]+[0-9]+/compileSdk 36/' "$g" || true
+          done
+          grep -n "compileSdk" android/app/build.gradle* || true
           flutter pub get
           flutter build apk --release
       - name: Rename APK
