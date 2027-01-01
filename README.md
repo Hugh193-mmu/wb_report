@@ -4,7 +4,11 @@
 
 > 非官方工具，仅读取本地存档文件，不包含任何游戏/模组资源。
 
-## 现状（v0.2，Windows 优先）
+## 现状（v0.3，Windows + Android）
+
+v0.3 更新：同一套 Flutter 代码新增 **Android 版**（CI 产出 APK）。
+
+v0.2 更新：
 
 v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `存档名·年份`）；人口等曲线覆盖**全历史**（合并各采样间隔表）；事件类型/生态/政体/账本/战争类型中文化；大事记按时间正序并标注到月；战争表附持续年数。
 
@@ -12,7 +16,7 @@ v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `
 - [x] 报告章节：总览 / 政治（君主更替史、账本）/ 战争 / 地理与辖区（真实边界地图、城市总表、殖民谱系）/ 瘟疫与健康 / 历史年表 / 附录（告警、口径）
 - [x] 渲染：HTML（手机自适应）+ Markdown + SVG
 - [x] 命令行版（纯 Dart，Linux/macOS/Windows 可直接跑）
-- [x] Flutter 应用骨架（Windows 先行，UI 为手机端复用而设计；Windows 构建由 GitHub Actions 产出）
+- [x] Flutter 应用：Windows 桌面版 + Android 手机版（同一代码，GitHub Actions 分别产出 exe 与 APK）
 - [ ] chronicle.dat（CHRN v4）主体解码
 - [ ] 氏族/家族/人种章节、多存档对比、PDF
 
@@ -21,7 +25,13 @@ v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `
 ### 方式一：桌面应用（Windows）
 在 Releases 下载 `wb_report-windows.zip`，**全部解压到一个文件夹**后运行 `wb_report_app.exe`（不要在压缩包里直接点，也不要只把 exe 拖出来）→ 选择存档文件或文件夹（可多选同一世界的多次导出）→ **生成报告** → 打开/分享。
 
-### 方式二：命令行（需 Dart SDK）
+### 方式二：Android 手机版（APK）
+在 Releases 下载 `wb_report-android.apk`，用手机浏览器/文件管理器打开安装（需允许"安装未知来源应用"）→ **选择存档文件**，在同一次导出里把 `map.wbox`（或 `.wbax`）和 `map_stats.s3db` 一起选中（可多选 `map.meta`、`chronicle.dat`、`preview.png`；同一世界的多次导出也可以一起选）→ **生成报告** → 点"打开报告"用浏览器查看，或点"分享"发到电脑/QQ。
+
+- WorldBox 的导出目录通常在 `Android/data/com.superworldbox/files/...`，Android 13+ 的系统选择器可能进不去：先用系统文件管理器把导出文件夹复制到"下载"目录再选。
+- 报告文件保存在应用私有目录（`Android/data/cn.wbreport.wb_report_app/files/reports`），想长期保留请用"分享"导出。
+
+### 方式三：命令行（需 Dart SDK）
 ```bash
 cd apps/cli
 dart pub get
@@ -38,6 +48,7 @@ packages/wb_model      WorldSnapshot 统一数据模型
 packages/wb_analysis  分析器 → 章节 + 图表规格
 packages/wb_render    HTML / Markdown / SVG 渲染
 apps/cli              命令行
+apps/desktop          Flutter 应用（Windows + Android 同一套代码）
 apps/desktop          Flutter 应用（Windows 先行；Android 复用同一套 UI）
 docs/字段字典.md       存档格式与字段可信度（解码层唯一规格来源）
 docs/开发计划.md       总体计划

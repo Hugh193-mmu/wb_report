@@ -151,7 +151,10 @@ class SaveBundle {
     final parts = mapPath.replaceAll('\\', '/').split('/');
     final base = parts.last.replaceFirst(RegExp(r'(_map)?\.(wbox|wbax)$'), '');
     if (base.isEmpty || base == 'map') {
-      return parts.length >= 2 ? parts[parts.length - 2] : 'map';
+      // 文件夹名也无意义时（如手机文件选择器的缓存目录）统一叫 map，由调用方按年份/序号区分
+      const generic = {'file_picker', 'cache', 'tmp', 'Download', 'Downloads', 'Documents'};
+      final dir = parts.length >= 2 ? parts[parts.length - 2] : '';
+      return dir.isEmpty || generic.contains(dir) ? 'map' : dir;
     }
     return base;
   }

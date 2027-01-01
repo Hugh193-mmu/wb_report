@@ -1,7 +1,7 @@
 name: wb_report_app
-description: WorldBox 存档报告生成器（桌面/手机，一套 UI）。
+description: WorldBox 存档报告生成器（Windows 桌面 + Android 手机，一套 UI）。
 publish_to: none
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ^3.5.0
@@ -21,6 +21,7 @@ dependencies:
   file_picker: ^8.0.0
   path_provider: ^2.1.0
   url_launcher: ^6.2.0
+  open_filex: ^4.5.0        # Android 上用系统浏览器打开报告
   share_plus: ^9.0.0
 
 flutter:

@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wb_decoder/wb_decoder.dart';
@@ -10,8 +13,16 @@ import 'package:wb_decoder/wb_decoder.dart';
 import 'report_service.dart';
 
 /// 一键式 UI：选存档 → 生成报告 → 打开/分享。
-/// 单列布局、大按钮、手机与桌面同一套风格（后续手机端直接复用）。
-void main() => runApp(const WbReportApp());
+/// 同一套代码：Windows 桌面版 + Android 手机版（CI 分别构建）。
+void main() {
+  if (_isAndroid) {
+    // Android 上 sqlite3 需要在使用前打开随 APK 打包的 libsqlite3.so
+    sqlite3_flutter_libs.applyWorkaroundToOpenSqliteOnAndroid();
+  }
+  runApp(const WbReportApp());
+}
+
+bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 class WbReportApp extends StatelessWidget {
   const WbReportApp({super.key});
@@ -24,7 +35,8 @@ class WbReportApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF1F4E79),
-        fontFamily: 'Microsoft YaHei',
+        // Windows 用微软雅黑；Android 用系统默认中文字体
+        fontFamily: _isAndroid ? null : 'Microsoft YaHei',
       ),
       home: const HomePage(),
     );
@@ -83,6 +95,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _open(GenerateResult r) async {
+    // Android 不能直接打 file:// 链接，需经 FileProvider 交给浏览器
+    if (_isAndroid) {
+      final res = await OpenFilex.open(r.htmlPath!, type: 'text/html');
+      if (res.type != ResultType.done) _say('无法打开报告：${res.message}');
+      return;
+    }
     final uri = Uri.file(r.htmlPath!);
     if (!await launchUrl(uri)) _say('无法打开 ${r.htmlPath}');
   }
@@ -104,12 +122,19 @@ class _HomePageState extends State<HomePage> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text('一键生成世界报告', style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 6),
+                    Text(
+                        _isAndroid
+                            ? '在文件选择器里进入 WorldBox 导出目录，把同一次导出的 map.wbox（或 .wbax）和 map_stats.s3db 一起选中（可多选、可含 map.meta、chronicle.dat、preview.png）。同一世界的多次导出可以一起选，软件会按年份自动配对，生成可用浏览器打开的 HTML 报告。'
+                                '提示：若在"Android/data"下找不到导出文件，请先用系统文件管理器把导出文件夹复制到"下载"目录。',
+                        style: Theme.of(context).textTheme.bodySmall),
+                  if (!_isAndroid)
                     Text('把存档导出的 *_map.wbox（或 .wbax）与 *_map_stats.s3db 一起选入（可含 map.meta、chronicle.dat）。软件会按导出时间自动配对，解码后输出可在手机和电脑打开的 HTML 报告。',
                         style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 12),
                     Wrap(spacing: 10, runSpacing: 8, children: [
                       FilledButton.icon(onPressed: _busy ? null : _pickFiles, icon: const Icon(Icons.folder_open), label: const Text('选择存档文件')),
-                      OutlinedButton.icon(onPressed: _busy ? null : _pickDir, icon: const Icon(Icons.folder_shared_outlined), label: const Text('选择文件夹')),
+                      // Android 的系统文件选择器只能返回单个文件，不提供"选文件夹"
+                      if (!_isAndroid) OutlinedButton.icon(onPressed: _busy ? null : _pickDir, icon: const Icon(Icons.folder_shared_outlined), label: const Text('选择文件夹')),
                     ]),
                     const SizedBox(height: 12),
                     FilledButton.icon(
