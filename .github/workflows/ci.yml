@@ -9,6 +9,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         package: [packages/wb_decoder, packages/wb_model, packages/wb_analysis, packages/wb_render, apps/cli]
     steps:

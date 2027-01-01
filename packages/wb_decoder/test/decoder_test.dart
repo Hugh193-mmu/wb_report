@@ -8,7 +8,7 @@ import 'package:wb_decoder/wb_decoder.dart';
 void main() {
   final dir = Platform.environment['WB_TEST_DIR'];
   if (dir == null || !Directory(dir).existsSync()) {
-    markTestSkipped('未设置 WB_TEST_DIR');
+    print('跳过回归测试：未设置 WB_TEST_DIR（私有测试集不入库）');
     return;
   }
   final bundles = SaveBundle.resolve([dir]);

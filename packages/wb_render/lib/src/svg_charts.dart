@@ -54,7 +54,7 @@ class SvgCharts {
       if (d == null) continue;
       sb.write('<path d="$d" fill="none" stroke="$col" stroke-width="2" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>');
       // 末端点+数值
-      final lastP = s.points.lastWhere((p) => p.y != null, orElse: _none);
+      final lastP = s.points.last;
       sb.write('<circle cx="${X(lastP.x)}" cy="${Y(lastP.y)}" r="3.5" fill="$col"/>');
       sb.write('<text x="${math.min(X(lastP.x) + 6, w - mr - 40)}" y="${math.max(Y(lastP.y) - 6, mt + 10)}" font-size="11" fill="$col">${_fmt(lastP.y)}</text>');
     }
@@ -143,7 +143,6 @@ class SvgCharts {
     return _wrap(w, math.max(h, 300), sb.toString(), title: c.title);
   }
 
-  static ({double x, double y}) _none() => (x: 0.0, y: 0.0);
 
   static double _niceCeil(double v) {
     if (v <= 0) return 1;
