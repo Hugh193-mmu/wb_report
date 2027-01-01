@@ -166,8 +166,22 @@ class WorldSnapshot {
     return out;
   }
 
+  /// 战争结束时间（部分存档用 `died_time`，部分用 `war_ended_time`）；未记录即进行中。
+  static int? warEnd(Map war) {
+    final v = war['died_time'] ?? war['war_ended_time'];
+    return v is num ? v.toInt() : null;
+  }
+
+  /// 战争持续年数（取整，进行中算到存档年份）。
+  int warYears(Map war) {
+    final t0 = (war['created_time'] as num?) ?? 0;
+    final t1 = warEnd(war) ?? year * 60;
+    final y = ((t1 - t0) / 60).round();
+    return y < 0 ? 0 : y;
+  }
+
   /// 进行中的战争（未记录结束时间）。含已亡国的"僵尸战争"。
-  List<Map<String, dynamic>> ongoingWars() => wars.where((w) => w['war_ended_time'] == null).toList()
+  List<Map<String, dynamic>> ongoingWars() => wars.where((w) => warEnd(w) == null).toList()
     ..sort((a, b) => ((b['created_time'] as num?) ?? 0).compareTo((a['created_time'] as num?) ?? 0));
 
   List<String> warSide(Map war, String key) {

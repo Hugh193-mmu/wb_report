@@ -62,7 +62,7 @@ class StatsDb {
     return rows.first.values.first;
   }
 
-  /// 年度序列（按 id），只取存在的列。行按 timestamp 升序。
+  /// 单张年度表的序列（按 id），只取存在的列。行按 timestamp 升序。要全历史请用 [mergedSeries]。
   List<Map<String, Object?>> series(String table, int id, [List<String>? columns]) {
     final cols = columnsOf(table);
     final wanted = columns == null ? cols : columns.where(cols.contains).toList();
@@ -82,6 +82,40 @@ class StatsDb {
     }
     stmt.dispose();
     return out;
+  }
+
+  /// **全历史序列**：合并全部采样间隔表（1/5/10/50/100…年）。
+  ///
+  /// 统计库按“越近越细”分表保存：`XxxYearly1` 只存最近约 10 年、`XxxYearly5` 最近约 50 年、
+  /// `XxxYearly10/50/100` 覆盖更早历史。只读最细表会只剩“近几十年”。合并时同一 timestamp
+  /// 以更细的表为准。`[onlyIds]` 为空则取全表（World 等无 id 实体用 null 列）。
+  List<Map<String, Object?>> mergedSeries(String entity, {int? id, List<String>? columns}) {
+    final rowsByYear = <num, Map<String, Object?>>{};
+    for (final i in intervals) {
+      final t = '${entity}Yearly$i';
+      if (!tables.contains(t)) continue;
+      final cols = columnsOf(t);
+      final wanted = columns == null ? cols : columns.where(cols.contains).toList();
+      if (wanted.isEmpty) continue;
+      final hasId = cols.contains('id');
+      final rows = id == null || !hasId
+          ? _db.select('select timestamp, ${wanted.map((c) => '"$c"').join(', ')} from "$t"')
+          : _db.select('select timestamp, ${wanted.map((c) => '"$c"').join(', ')} from "$t" where id = ?', [id]);
+      for (final r in rows) {
+        final vals = r.values.toList();
+        final ts = vals[0];
+        if (ts is! num) continue;
+        final key = ts.roundToDouble();
+        if (rowsByYear.containsKey(key)) continue; // 更细的表优先（intervals 从细到粗）
+        final m = <String, Object?>{'year': ts.toDouble()};
+        for (var k = 1; k < vals.length; k++) {
+          m[wanted[k - 1]] = vals[k];
+        }
+        rowsByYear[key] = m;
+      }
+    }
+    final keys = rowsByYear.keys.toList()..sort();
+    return [for (final k in keys) rowsByYear[k]!];
   }
 
   /// 全表读取（小表用，如 KingdomData / WorldYearly）。

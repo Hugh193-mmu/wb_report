@@ -4,7 +4,9 @@
 
 > 非官方工具，仅读取本地存档文件，不包含任何游戏/模组资源。
 
-## 现状（v0.1，Windows 优先）
+## 现状（v0.2，Windows 优先）
+
+v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `存档名·年份`）；人口等曲线覆盖**全历史**（合并各采样间隔表）；事件类型/生态/政体/账本/战争类型中文化；大事记按时间正序并标注到月；战争表附持续年数。
 
 - [x] 解码内核：`*.wbox`（zlib JSON）、`*.wbax`、`map.meta`、`map_stats.s3db`（SQLite）、`chronicle.dat`（头部）、模组 `vd_region3`（辖区表 + **像素级边界图**）、`chinesename.*`/`vd_ttl_*`/`vd_ledger_*` 字段
 - [x] 报告章节：总览 / 政治（君主更替史、账本）/ 战争 / 地理与辖区（真实边界地图、城市总表、殖民谱系）/ 瘟疫与健康 / 历史年表 / 附录（告警、口径）
@@ -17,7 +19,7 @@
 ## 使用
 
 ### 方式一：桌面应用（Windows）
-在 Releases 下载 `wb_report-windows`，解压运行 `wb_report_app.exe` → 选择存档文件或文件夹 → **生成报告** → 打开/分享。
+在 Releases 下载 `wb_report-windows.zip`，**全部解压到一个文件夹**后运行 `wb_report_app.exe`（不要在压缩包里直接点，也不要只把 exe 拖出来）→ 选择存档文件或文件夹（可多选同一世界的多次导出）→ **生成报告** → 打开/分享。
 
 ### 方式二：命令行（需 Dart SDK）
 ```bash
@@ -27,7 +29,7 @@ dart run bin/wb_report.dart <存档目录或文件...> --out out
 # 输出 out/<存档名>/报告.html、报告.md、assets/*.svg
 ```
 
-需要一起提供的文件（WorldBox 导出）：`*_map.wbox`（或 `.wbax`）和 `*_map_stats.s3db`；可选 `*_map.meta`、`*_chronicle.dat`。文件带不同随机前缀，**按导出时间自动配对**。
+需要一起提供的文件（WorldBox 导出）：`*_map.wbox`（或 `.wbax`）和 `*_map_stats.s3db`；可选 `*_map.meta`、`*_chronicle.dat`。文件名通用（`map.wbox` 等），**按导出时间 + 所在文件夹 + 年份自动配对**；多次导出请放在不同文件夹。
 
 ## 仓库结构
 ```

@@ -28,23 +28,29 @@ void main(List<String> args) async {
   }
   final bundles = SaveBundle.resolve(inputs);
   if (bundles.isEmpty) {
-    stderr.writeln('未找到可配对的存档（需要 *_map.wbox|wbax 与 *_map_stats.s3db，按导出时间聚类配对）');
+    stderr.writeln('未找到可配对的存档（需要 *_map.wbox|wbax 与 *_map_stats.s3db，按导出时间聚类，同簇多档时按文件夹或年份配对）');
     exit(2);
   }
   stdout.writeln('发现 ${bundles.length} 个存档');
   var failed = 0;
+  final usedDirs = <String>{};
   for (final b in bundles) {
-    final dir = Directory('${out ?? 'report'}/${safe(b.label)}')..createSync(recursive: true);
     final t0 = DateTime.now();
     try {
       final s = WorldSnapshot.load(b);
+      var base = safe('${b.label}·${s.year}年');
+      var name = base;
+      for (var i = 2; !usedDirs.add(name); i++) {
+        name = '${base}_$i';
+      }
+      final dir = Directory('${out ?? 'report'}/$name')..createSync(recursive: true);
       final chapters = buildChapters(s, skip: skip);
-      final report = Report(title: '世界报告 · ${s.year} 年', generatedAt: DateTime.now(), year: s.year, chapters: chapters, snapshotLabel: '${b.label}（人口 ${s.population}）');
+      final report = Report(title: '世界报告 · ${s.year} 年', generatedAt: DateTime.now(), year: s.year, chapters: chapters, snapshotLabel: '${b.label}（${s.year} 年，人口 ${s.population}）');
       File('${dir.path}/报告.html').writeAsStringSync(HtmlRender.reportHtml(report, s));
       final (md, _) = HtmlRender.reportMarkdown(report, s, dir);
       File('${dir.path}/报告.md').writeAsStringSync(md);
       s.close();
-      stdout.writeln('✓ ${b.label} → ${dir.path}  (${DateTime.now().difference(t0).inMilliseconds} ms)');
+      stdout.writeln('✓ ${b.label}（${s.year} 年） → ${dir.path}  (${DateTime.now().difference(t0).inMilliseconds} ms)');
     } catch (e, st) {
       failed++;
       stderr.writeln('✗ ${b.label}: $e\n$st');

@@ -22,27 +22,34 @@ class ReportService {
     final payloads = [for (final b in bundles) (b.metaPath, b.mapPath, b.statsPath, b.chroniclePath, b.previewPath, b.label)];
     return Isolate.run(() {
       final results = <GenerateResult>[];
+      final usedDirs = <String>{};
       for (final p in payloads) {
-        final b = SaveBundle(metaPath: p.$1, mapPath: p.$2, statsPath: p.$3, chroniclePath: p.$4, previewPath: p.$5);
-        final dir = Directory('$outRoot/${_safe(p.$6)}')..createSync(recursive: true);
+        final b = SaveBundle(metaPath: p.$1, mapPath: p.$2, statsPath: p.$3, chroniclePath: p.$4, previewPath: p.$5, label: p.$6);
         final t0 = DateTime.now();
         try {
           final s = WorldSnapshot.load(b);
+          // 输出目录 = "存档名·年份"，同名时加序号，保证每个存档各有一份报告
+          var base = _safe('${p.$6}·${s.year}年');
+          var name = base;
+          for (var i = 2; !usedDirs.add(name); i++) {
+            name = '${base}_$i';
+          }
+          final dir = Directory('$outRoot/$name')..createSync(recursive: true);
           final chapters = buildChapters(s, skip: skip);
           final report = Report(
             title: '世界报告 · ${s.year} 年',
             generatedAt: DateTime.now(),
             year: s.year,
             chapters: chapters,
-            snapshotLabel: '${p.$6}（人口 ${s.population}）',
+            snapshotLabel: '${p.$6}（${s.year} 年，人口 ${s.population}）',
           );
           File('${dir.path}/报告.html').writeAsStringSync(HtmlRender.reportHtml(report, s));
           final (md, _) = HtmlRender.reportMarkdown(report, s, dir);
           File('${dir.path}/报告.md').writeAsStringSync(md);
           s.close();
-          results.add(GenerateResult.ok(label: p.$6, year: report.year, population: s.population, outDir: dir.path, htmlPath: '${dir.path}/报告.html', ms: DateTime.now().difference(t0).inMilliseconds));
+          results.add(GenerateResult.ok(label: '${p.$6}（${s.year} 年）', year: report.year, population: s.population, outDir: dir.path, htmlPath: '${dir.path}/报告.html', ms: DateTime.now().difference(t0).inMilliseconds));
         } catch (e, st) {
-          results.add(GenerateResult.fail(label: p.$6, outDir: dir.path, error: '$e\n$st'));
+          results.add(GenerateResult.fail(label: p.$6, outDir: outRoot, error: '$e\n$st'));
         }
       }
       return results;

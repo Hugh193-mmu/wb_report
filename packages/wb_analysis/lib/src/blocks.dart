@@ -114,6 +114,16 @@ class Fmt {
   }
 
   static int ModYears(num ticks) => (ticks / 60).round();
+
+  /// 工具版本号（报告页眉/页脚用）。
+  static const String version = '0.2';
+
+  /// 事件时间：60 ticks = 1 年，按每月 5 ticks 折算"年·月"（近似，1 tick ≈ 6 天）。
+  static String date(num ticks) {
+    final y = (ticks / 60).floor();
+    final m = ((ticks % 60) / 5).floor() + 1;
+    return '${y}年${m}月';
+  }
 }
 
 /// 年度序列里取非空列的点。
@@ -127,19 +137,10 @@ List<({double x, double y})> points(List<Map<String, Object?>> rows, String col)
   return out;
 }
 
-/// 国家年度表（最细采样）的序列。
-List<Map<String, Object?>> kingdomYearly(WorldSnapshot s, int id, [List<String>? cols]) {
-  final t = s.stats.yearlyTable('Kingdom');
-  return t == null ? [] : s.stats.series(t, id, cols);
-}
+/// 国家年度序列（合并 1/5/10/50/100 年采样表，覆盖全历史）。
+List<Map<String, Object?>> kingdomYearly(WorldSnapshot s, int id, [List<String>? cols]) => s.stats.mergedSeries('Kingdom', id: id, columns: cols);
 
-List<Map<String, Object?>> cityYearly(WorldSnapshot s, int id, [List<String>? cols]) {
-  final t = s.stats.yearlyTable('City');
-  return t == null ? [] : s.stats.series(t, id, cols);
-}
+List<Map<String, Object?>> cityYearly(WorldSnapshot s, int id, [List<String>? cols]) => s.stats.mergedSeries('City', id: id, columns: cols);
 
-List<Map<String, Object?>> worldYearly(WorldSnapshot s) {
-  final t = s.stats.yearlyTable('World');
-  if (t == null) return [];
-  return s.stats.all(t, orderBy: 'timestamp');
-}
+/// 世界年度序列（合并全部采样表，从开图年份到存档年份）。
+List<Map<String, Object?>> worldYearly(WorldSnapshot s, [List<String>? cols]) => s.stats.mergedSeries('World', columns: cols);

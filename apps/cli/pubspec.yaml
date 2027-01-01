@@ -1,6 +1,6 @@
 name: wb_cli
 description: WorldBox 存档报告生成器——命令行版（与桌面/手机应用共用同一套内核）。
-version: 0.1.0
+version: 0.2.0
 publish_to: none
 
 environment:

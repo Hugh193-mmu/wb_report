@@ -49,13 +49,13 @@ class _HomePageState extends State<HomePage> {
   void _say(String s) => setState(() => _log.insert(0, s));
 
   Future<void> _pickFiles() async {
-    final r = await FilePicker.platform.pickFiles(allowMultiple: true, dialogTitle: '选择 WorldBox 存档文件（map.wbox / wbax、map_stats.s3db、map.meta、chronicle.dat）');
+    final r = await FilePicker.platform.pickFiles(allowMultiple: true, dialogTitle: '选择 WorldBox 存档文件（map.wbox、map_stats.s3db 等；同一世界的多次导出可一起选）');
     if (r == null) return;
     _add(r.paths.whereType<String>().toList());
   }
 
   Future<void> _pickDir() async {
-    final r = await FilePicker.platform.getDirectoryPath(dialogTitle: '选择存放存档的文件夹（自动按导出时间配对）');
+    final r = await FilePicker.platform.getDirectoryPath(dialogTitle: '选择存档文件夹（含子文件夹，自动配对每次导出）');
     if (r == null) return;
     _add([r]);
   }

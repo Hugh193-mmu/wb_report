@@ -126,7 +126,7 @@ class HtmlRender {
         'p{font-size:14px}.chart{margin:8px 0 16px}.chart svg{width:100%;height:auto}'
         '@media(max-width:600px){.wrap{padding:8px}section{padding:12px}h2{font-size:17px}}'
         '</style></head><body><div class="wrap">');
-    sb.write('<header><h1>${SvgCharts.esc(r.title)}</h1><div class="meta">存档：${SvgCharts.esc(r.snapshotLabel)} · 年份 ${r.year} · 生成于 ${r.generatedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} · wb_report v0.1（非官方工具）</div></header>');
+    sb.write('<header><h1>${SvgCharts.esc(r.title)}</h1><div class="meta">存档：${SvgCharts.esc(r.snapshotLabel)} · 年份 ${r.year} · 生成于 ${r.generatedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} · wb_report v${Fmt.version}（非官方工具）</div></header>');
     sb.write('<nav>${r.chapters.map((c) => '<a href="#${c.id}">${SvgCharts.esc(c.title)}</a>').join('')}</nav>');
     for (final c in r.chapters) {
       sb.write('<section id="${c.id}"><h2>${SvgCharts.esc(c.title)}</h2>');
@@ -161,7 +161,7 @@ class HtmlRender {
     final sb = StringBuffer();
     var n = 0;
     sb.writeln('# ${r.title}\n');
-    sb.writeln('> 存档：${r.snapshotLabel} · 年份 ${r.year} · 生成于 ${r.generatedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} · wb_report v0.1（非官方工具）\n');
+    sb.writeln('> 存档：${r.snapshotLabel} · 年份 ${r.year} · 生成于 ${r.generatedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} · wb_report v${Fmt.version}（非官方工具）\n');
     for (final c in r.chapters) {
       sb.writeln('\n## ${c.title}\n');
       for (final b in c.blocks) {

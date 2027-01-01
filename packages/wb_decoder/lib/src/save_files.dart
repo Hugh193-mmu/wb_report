@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'stats_db.dart';
+
 /// 一个存档包 = 4 类文件（WorldBox 导出时文件名带随机前缀）：
 ///   `*_map.meta`  明文 JSON（存档概览/计数）
 ///   `*_map.wbox`  zlib 压缩 JSON（完整地图，含模组 custom_data）
@@ -9,29 +11,38 @@ import 'dart:typed_data';
 ///   `*_map_stats.s3db`  SQLite 统计库
 ///   `*_chronicle.dat`   gzip(CHRN v4 二进制)（可选）
 class SaveBundle {
-  SaveBundle({required this.metaPath, required this.mapPath, required this.statsPath, this.chroniclePath, this.previewPath});
+  SaveBundle({required this.metaPath, required this.mapPath, required this.statsPath, this.chroniclePath, this.previewPath, String? label}) : _label = label;
 
   final String? metaPath;
   final String mapPath;
   final String statsPath;
   final String? chroniclePath;
   final String? previewPath;
+  /// 存档名（显示用）。resolve 时按文件夹/文件名生成并去重；未指定时由文件名推算。
+  final String? _label;
 
-  /// 从目录（或一组文件路径）自动配对。
+  /// 从目录（递归）或一组文件路径自动配对。
   ///
-  /// WorldBox 导出时每个文件带**不同的随机前缀**，不能按文件名配对；且用户常把多个存档混在一个目录。
-  /// 策略：先按"文件修改时间"聚类（同一批导出的文件时间相差很小，阈值 [mtimeToleranceSeconds]），
+  /// WorldBox 导出的文件名通常是通用的 `map.wbox` / `map_stats.s3db`，不能靠文件名区分多次导出。
+  /// 策略：先按“文件修改时间”聚类（同一批导出的文件时间相差秒级，阈值 [mtimeToleranceSeconds]），
   /// 每簇内 map（wbox 优先于 wbax）+ s3db 即一档；meta/chronicle/preview 按簇归入。
+  /// 若一簇里混入多份存档（同一世界的多次导出，或经传输后修改时间相同），先按所在文件夹拆分，
+  /// 再按“地图年份 ↔ 统计库最后记录年份”就近配对。同名存档自动加序号，避免输出互相覆盖。
   /// 结果按地图文件修改时间倒序。
   static List<SaveBundle> resolve(List<String> inputs, {int mtimeToleranceSeconds = 90}) {
     final files = <String>[];
-    for (final p in inputs) {
+    final seen = <String>{};
+    for (final p0 in inputs) {
+      final p = _norm(p0);
       final e = FileSystemEntity.typeSync(p);
       if (e == FileSystemEntityType.directory) {
-        for (final f in Directory(p).listSync(recursive: false)) {
-          if (FileSystemEntity.isFileSync(f.path)) files.add(f.path);
+        // 递归扫描：用户常把每次导出放在各自的子文件夹里
+        for (final f in Directory(p).listSync(recursive: true)) {
+          if (!FileSystemEntity.isFileSync(f.path)) continue;
+          final n = _norm(f.path);
+          if (seen.add(n)) files.add(n);
         }
-      } else if (e == FileSystemEntityType.file) {
+      } else if (e == FileSystemEntityType.file && seen.add(p)) {
         files.add(p);
       }
     }
@@ -54,26 +65,128 @@ class SaveBundle {
     }
     final bundles = <SaveBundle>[];
     for (final c in clusters) {
-      _TypedFile? pick(_Kind k) {
-        _TypedFile? best;
-        for (final f in c) {
-          if (f.kind == k && (best == null || f.path.endsWith('.wbox'))) best = f;
-        }
-        return best;
+      final maps = c.where((f) => f.kind == _Kind.map).toList();
+      final stats = c.where((f) => f.kind == _Kind.stats).toList();
+      if (maps.isEmpty || stats.isEmpty) continue;
+      if (maps.length == 1 && stats.length == 1) {
+        bundles.add(_bundle(maps.first, stats.first, c));
+        continue;
       }
-      final map = pick(_Kind.map);
-      final stats = pick(_Kind.stats);
-      if (map == null || stats == null) continue;
-      bundles.add(SaveBundle(
-        metaPath: pick(_Kind.meta)?.path,
-        mapPath: map.path,
-        statsPath: stats.path,
-        chroniclePath: pick(_Kind.chronicle)?.path,
-        previewPath: pick(_Kind.preview)?.path,
-      ));
+      // 同一时间簇里出现多份存档（同一世界的多次导出、或经网盘/聊天工具传输导致修改时间相同）：
+      // ① 优先按所在文件夹拆分；② 否则按"地图年份 ↔ 统计库最后记录年份"配对。
+      final groups = <String, List<_TypedFile>>{};
+      for (final f in c) {
+        groups.putIfAbsent(_dir(f.path), () => []).add(f);
+      }
+      if (groups.length > 1 && groups.values.every((g) => g.where((f) => f.kind == _Kind.map).length == 1 && g.where((f) => f.kind == _Kind.stats).length == 1)) {
+        for (final g in groups.values) {
+          bundles.add(_bundle(g.firstWhere((f) => f.kind == _Kind.map), g.firstWhere((f) => f.kind == _Kind.stats), g));
+        }
+        continue;
+      }
+      // 按年份配对（地图取人物最新 created_time；统计库取年度表最大 timestamp）
+      final mapYear = <_TypedFile, int?>{for (final m in maps) m: _mapYear(m.path)};
+      final statYear = <_TypedFile, int?>{for (final s in stats) s: _statsYear(s.path)};
+      final used = <_TypedFile>{};
+      final mapsSorted = maps.toList()..sort((a, b) => (mapYear[a] ?? 0).compareTo(mapYear[b] ?? 0));
+      for (final m in mapsSorted) {
+        _TypedFile? best;
+        var bestD = 1 << 30;
+        for (final s in stats) {
+          if (used.contains(s)) continue;
+          final d = ((mapYear[m] ?? 0) - (statYear[s] ?? 0)).abs();
+          final tie = best == null || d < bestD || (d == bestD && s.path.endsWith('.s3db') && !best.path.endsWith('.s3db'));
+          if (tie) {
+            best = s;
+            bestD = d;
+          }
+        }
+        if (best == null) break;
+        used.add(best);
+        bundles.add(_bundle(m, best, c));
+      }
     }
-    bundles.sort((a, b) => FileStat.statSync(b.mapPath).modified.compareTo(FileStat.statSync(a.mapPath).modified));
-    return bundles;
+    // 标签去重：同名存档（如都叫 map.wbox）按年份/序号区分，避免输出目录互相覆盖
+    final labelCount = <String, int>{};
+    final out = <SaveBundle>[];
+    for (final b in bundles) {
+      final base = _labelBase(b.mapPath);
+      final n = (labelCount[base] ?? 0) + 1;
+      labelCount[base] = n;
+      out.add(SaveBundle(metaPath: b.metaPath, mapPath: b.mapPath, statsPath: b.statsPath, chroniclePath: b.chroniclePath, previewPath: b.previewPath, label: n == 1 ? base : '${base}_$n'));
+    }
+    out.sort((a, b) => FileStat.statSync(b.mapPath).modified.compareTo(FileStat.statSync(a.mapPath).modified));
+    return out;
+  }
+
+  static String _norm(String p) => Uri.base.resolve(p).toFilePath();
+
+  static String _dir(String p) => p.replaceAll('\\', '/').split('/').reversed.skip(1).first;
+
+  static SaveBundle _bundle(_TypedFile map, _TypedFile stats, List<_TypedFile> cluster) {
+    _TypedFile? attach(_Kind k) {
+      final same = cluster.where((f) => f.kind == k && _dir(f.path) == _dir(map.path)).toList();
+      if (same.isNotEmpty) return same.first;
+      _TypedFile? best;
+      for (final f in cluster.where((f) => f.kind == k)) {
+        if (best == null || f.modified.difference(map.modified).abs() < best.modified.difference(map.modified).abs()) best = f;
+      }
+      return best;
+    }
+
+    // 缩略图优先小图（preview_small.png），其次 preview.png
+    final previews = cluster.where((f) => f.kind == _Kind.preview && _dir(f.path) == _dir(map.path)).toList();
+    final preview = previews.isEmpty ? null : previews.firstWhere((f) => f.path.contains('_small'), orElse: () => previews.first);
+    return SaveBundle(
+      metaPath: attach(_Kind.meta)?.path,
+      mapPath: map.path,
+      statsPath: stats.path,
+      chroniclePath: attach(_Kind.chronicle)?.path,
+      previewPath: preview?.path,
+    );
+  }
+
+  /// 标签：文件名去掉 `_map.wbox/.wbax`；若只是 `map.wbox` 这类通用名，用所在文件夹名。
+  static String _labelBase(String mapPath) {
+    final parts = mapPath.replaceAll('\\', '/').split('/');
+    final base = parts.last.replaceFirst(RegExp(r'(_map)?\.(wbox|wbax)$'), '');
+    if (base.isEmpty || base == 'map') {
+      return parts.length >= 2 ? parts[parts.length - 2] : 'map';
+    }
+    return base;
+  }
+
+  /// 地图年份（解析地图 JSON；失败返回 null）。
+  static int? _mapYear(String path) {
+    try {
+      return currentYear(SaveReader.readJson(path));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 统计库最后记录年份（年度表最大 timestamp；失败返回 null）。
+  static int? _statsYear(String path) {
+    try {
+      final db = StatsDb.open(path);
+      try {
+        var best = 0;
+        for (final i in StatsDb.intervals) {
+          for (final entity in const ['World', 'Kingdom', 'City']) {
+            final t = '${entity}Yearly$i';
+            if (!db.tables.contains(t)) continue;
+            final v = db.query('select max(timestamp) from "$t"').first.values.first;
+            if (v is num && v > best) best = v.toInt();
+          }
+        }
+        // 年度表的 timestamp 单位是“年”（事件日志才是 ticks）
+        return best == 0 ? null : best;
+      } finally {
+        db.close();
+      }
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 当前存档年份（ticks/60，取 actors 的最大 created_time；无则 0）。
@@ -88,10 +201,7 @@ class SaveBundle {
     return (max / 60).round();
   }
 
-  String get label {
-    final base = mapPath.replaceAll('\\', '/').split('/').last;
-    return base.replaceFirst(RegExp(r'_map\.(wbox|wbax)$'), '');
-  }
+  String get label => _label ?? _labelBase(mapPath);
 }
 
 /// 读 JSON 文件：明文或 zlib 压缩，自动识别。

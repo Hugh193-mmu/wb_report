@@ -4,6 +4,7 @@ import 'package:wb_decoder/wb_decoder.dart';
 import 'package:wb_model/wb_model.dart';
 
 import 'blocks.dart';
+import 'zh.dart';
 
 /// 报告总装：各领域分析器独立成函数，可单独启停。
 List<Chapter> buildChapters(WorldSnapshot s, {Set<String> skip = const {}}) {
@@ -27,31 +28,31 @@ Chapter overviewChapter(WorldSnapshot s) {
   blocks.add(TableBlock(
     ['指标', '数值', '说明'],
     [
-      ['存档年份', '${s.year} 年', '按人物最新 created_time 换算（60 ticks = 1 年）'],
+      ['存档年份', '${s.year} 年', '按人物最新出生时间换算（60 tick = 1 年）'],
       ['世界人口', Fmt.n(s.population), '现存且有国籍的人物数'],
       ['国家', '${s.kingdoms.length}', '含 1 人国与无国王国'],
       ['城市', '${s.cities.length}', ''],
-      ['战争', '${s.wars.length}（进行中 $live）', '未记录结束时间即视为进行中，含"僵尸战争"'],
+      ['战争', '${s.wars.length}（进行中 $live）', '未记录结束时间即视为进行中，含一方已亡的"僵尸战争"'],
       ['同盟', '${s.alliances.length}', ''],
       ['宗教 / 文化 / 氏族 / 家族', '${s.religions.length} / ${s.cultures.length} / ${s.clans.length} / ${s.families.length}', ''],
       ['辖区（模组）', '${s.regions.records.length}（含海）', s.regions.map == null ? '无像素图，边界不可用' : '像素级边界已解码'],
     ],
   ));
 
-  // 世界人口曲线
+  // 世界人口曲线（合并 1/5/10/50/100 年采样表 = 全历史）
   final pop = points(wYearly, 'population_civ');
   if (pop.isNotEmpty) {
     final plague = points(wYearly, 'deaths_plague');
-    blocks.add(ChartLine('世界人口与疫死（统计库 WorldYearly）', [
+    blocks.add(ChartLine('世界人口与疫死（开图至今；近年逐年、远年按 5/10/50 年采样）', [
       LineSeries('人口', pop),
-      if (plague.isNotEmpty) LineSeries('疫死（当年）', plague),
+      if (plague.isNotEmpty) LineSeries('疫死（当年）', plague, dash: true),
     ], yLabel: '人'));
   }
 
   // 国家排行 + TOP7 人口曲线
   final ranked = s.kingdoms.map((k) => (k, s.kingdomPop(k['id'] as int))).toList()..sort((a, b) => b.$2.compareTo(a.$2));
   blocks.add(TableBlock(
-    ['排名', '国家', '人口', '占比', '城市', '国王', '同盟', '宗教', '文化', '建国'],
+    ['排名', '国家', '人口', '占比', '城市', '国王', '同盟', '宗教', '文化', '建国年'],
     [
       for (var i = 0; i < ranked.length; i++)
         [
@@ -59,15 +60,15 @@ Chapter overviewChapter(WorldSnapshot s) {
           ranked[i].$1['name'],
           Fmt.n(ranked[i].$2),
           Fmt.pct(s.population == 0 ? null : ranked[i].$2 / s.population),
-          '${s.kingdoms.length > 0 ? s.cities.where((c) => c['kingdomID'] == ranked[i].$1['id']).length : 0}',
-          s.personName(ranked[i].$1['kingID'] is int ? ranked[i].$1['kingID'] as int : null),
+          '${ranked[i].$1['id'] is int ? s.cities.where((c) => c['kingdomID'] == ranked[i].$1['id']).length : 0}',
+          ranked[i].$1['kingID'] is int ? s.personName(ranked[i].$1['kingID'] as int) : '—',
           allianceName[ranked[i].$1['allianceID']] ?? '—',
           s.religionName(ranked[i].$1['id_religion'] as int?) ?? '—',
           s.cultureName(ranked[i].$1['id_culture'] as int?) ?? '—',
           '${Fmt.ModYears((ranked[i].$1['created_time'] as num?) ?? 0)}',
         ],
     ],
-    note: '人口按现存人物计；"建국" = 建国年份。',
+    note: '人口按现存人物计；"建国年" = 国家的建立时间。',
   ));
   final top = ranked.take(7).where((e) => e.$2 > 0).toList();
   final series = <LineSeries>[];
@@ -75,7 +76,7 @@ Chapter overviewChapter(WorldSnapshot s) {
     final p = points(kingdomYearly(s, k['id'] as int, ['population']), 'population');
     if (p.length > 1) series.add(LineSeries(k['name'] as String, p));
   }
-  if (series.isNotEmpty) blocks.add(ChartLine('TOP7 国家人口曲线（KingdomYearly）', series, yLabel: '人'));
+  if (series.isNotEmpty) blocks.add(ChartLine('七大国家人口曲线（存续期间，按采样精度合并）', series, yLabel: '人'));
 
   // 宗教/文化分布
   final rel = s.populationByActorField('religion');
@@ -86,7 +87,7 @@ Chapter overviewChapter(WorldSnapshot s) {
   blocks.add(ChartPie('文化分布（现存人口）', [
     for (final e in cul.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) PieSlice(s.cultureName(e.key) ?? '无/未知(${e.key})', e.value.toDouble()),
   ]));
-  blocks.add(MapBlock('世界地图：辖区（模组按地形划分）与城市', kind: 'regions', width: s.regions.map?.width ?? 120, height: s.regions.map?.height ?? 104, note: s.regions.map == null ? '无像素图' : '点 = 城市（大小 = 人口）；y 小为南'));
+  blocks.add(MapBlock('世界地图：辖区（模组按地形划分）与城市', kind: 'regions', width: s.regions.map?.width ?? 120, height: s.regions.map?.height ?? 104, note: s.regions.map == null ? '无像素图' : '点 = 城市（大小 = 人口）；下方为南'));
   return Chapter('一、世界总览', blocks, anchor: 'overview');
 }
 
@@ -101,12 +102,12 @@ Chapter politicsChapter(WorldSnapshot s) {
   }
   blocks.add(Heading('现行君主与政体'));
   blocks.add(TableBlock(
-    ['国家', '政体(模组)', '现任君主', '在位自', '年号', '首都', '人口', '同盟', '声望', '王位空悬'],
+    ['国家', '政体', '现任君主', '在位自', '年号', '首都', '人口', '同盟', '声望', '王位空悬'],
     [
       for (final k in s.kingdoms.toList()..sort((a, b) => s.kingdomPop(b['id'] as int).compareTo(s.kingdomPop(a['id'] as int))))
         [
           k['name'],
-          '${Mod.modValue(k, Mod.kingdomGov) ?? k['gov'] ?? k['government'] ?? '—'}',
+          Zh.gov(Mod.modValue(k, Mod.kingdomGov)?.toString() ?? k['gov']?.toString() ?? k['government']?.toString()),
           k['kingID'] == null ? '—' : s.personName(k['kingID'] as int),
           k['kingID'] == null ? '—' : '${Fmt.ModYears(s.actorsById[k['kingID']]?['created_time'] as num? ?? 0)}',
           Mod.eraName(k) ?? '—',
@@ -117,97 +118,108 @@ Chapter politicsChapter(WorldSnapshot s) {
           k['kingID'] == null ? '是' : '',
         ],
     ],
-    note: '"政体" 取模组 vd_ttl_gov；"在位自" 用国王的 created_time 近似。"王位空悬" = 存档中无 kingID（如马努巴国）。',
+    note: '"政体" 取模组记录的政体；"在位自" 用国王的出现年份近似；"王位空悬" = 存档中无国王（如摄政/空位期）。',
   ));
   blocks.add(Heading('同盟'));
   blocks.add(TableBlock(['同盟', '建于', '成员'], [
     for (final a in s.alliances)
       [a['name'] ?? '?', '${Fmt.ModYears((a['created_time'] as num?) ?? 0)}', allianceMembers[a['id']]?.join('、') ?? '（存档未记录成员）'],
-  ], note: '同盟记录本身不带成员表，成员按各国的 allianceID 反查。'));
+  ], note: '同盟记录本身不带成员表，成员按各国的同盟归属反查。'));
 
-  blocks.add(Heading('君主更替史（模组 vd_ttl_hist，按人口前 6 国）'));
+  blocks.add(Heading('君主更替史（模组记录，按人口前 6 国）'));
   final top = s.kingdoms.map((k) => (k, s.kingdomPop(k['id'] as int))).toList()..sort((a, b) => b.$2.compareTo(a.$2));
   for (final (k, _) in top.take(6)) {
     final reigns = Mod.reigns(k);
     if (reigns.isEmpty) continue;
-    blocks.add(Paragraph('**${k['name']}**（现任年号：${Mod.eraName(k)}）'));
-    blocks.add(TableBlock(['序', '君主', '在位', '年号', '结局', '谥号/庙号', '功过分', '战', '胜'], [
+    blocks.add(Paragraph('**${k['name']}**（现任年号：${Mod.eraName(k) ?? "—"}）'));
+    blocks.add(TableBlock(['序', '君主', '在位', '政体', '年号', '结局', '谥号/庙号', '功过分', '终年'], [
       for (final r in reigns.take(40))
         [
           '${r['n'] ?? ''}',
           '${r['name'] ?? ''}${r['cn'] != null ? '（${r['cn']}）' : ''}',
           Fmt.years(r['t0'] as num?, r['t1'] as num?),
+          Zh.gov(r['gov']?.toString()),
           '${r['era'] ?? ''}',
-          _fateZh('${r['fate'] ?? ''}'),
+          Zh.fate(r['fate'] as String?),
           '${r['tpl'] ?? ''}${r['post'] ?? ''}',
           '${r['merit'] ?? ''}',
-          '${r['wp'] ?? r['wc'] ?? ''}',
-          '${r['ww'] ?? ''}',
+          '${r['age'] ?? ''}',
         ],
     ]));
   }
-  blocks.add(Callout('字段含义（模组）：t0/t1 在位起止年；era 年号；fate 结局；post 谥号；tpl 庙号；merit 功过分；wc/ww/ww 为战争统计（含义以模组说明为准）。', kind: 'note'));
+  blocks.add(Callout('字段含义（模组）：在位起止年；年号；结局（善终/退位/战死/被废）；谥号与庙号；功过分为模组评分；终年为去世年龄。', kind: 'note'));
 
-  blocks.add(Heading('国家账本（模组 vd_ledger_log，近 20 条）'));
+  blocks.add(Heading('国家账本（模组记录，按时间正序，近 40 条）'));
   final ledgerRows = <List<Object?>>[];
   for (final (k, _) in top.take(6)) {
     for (final e in Mod.ledger(k).take(20)) {
-      ledgerRows.add([e.year, k['name'], e.type, e.target, e.amount]);
+      final target = e.target.isEmpty ? '' : (Zh.policy(e.target) ?? e.target);
+      ledgerRows.add([e.year, k['name'], Zh.ledger(e.type), target, e.amount]);
     }
   }
-  ledgerRows.sort((a, b) => (b[0] as int).compareTo(a[0] as int));
-  blocks.add(TableBlock(['年', '国家', '类型', '对象', '金额'], ledgerRows.take(40).toList(), note: '类型为模组键（如 vd_ledger_reparations_paid 赔款、vd_ledger_tax 税、vd_ledger_vassal_joined 附庸加入）。'));
+  ledgerRows.sort((a, b) => (a[0] as int).compareTo(b[0] as int));
+  final recent = ledgerRows.length <= 40 ? ledgerRows : ledgerRows.sublist(ledgerRows.length - 40);
+  blocks.add(TableBlock(['年', '国家', '事项', '对象', '金额'], recent, note: '金额为模组内部计分，正为收入、负为支出；对象中"税制·N"等为政策编号。'));
   return Chapter('二、政治', blocks, anchor: 'politics');
-}
-
-String _fateZh(String f) {
-  switch (f) {
-    case 'died':
-      return '善终';
-    case 'slain':
-      return '战死/被杀';
-    case 'abdicated':
-      return '退位';
-    case 'deposed':
-      return '被废';
-    default:
-      return f.isEmpty ? '在位/未知' : f;
-  }
 }
 
 // ───────────────────────── 第三部分 战争 ─────────────────────────
 Chapter warsChapter(WorldSnapshot s) {
   final blocks = <Block>[];
   final ongoing = s.ongoingWars();
-  blocks.add(TableBlock(['开战年', '战争', '攻方', '守方', '累计死亡'], [
+  blocks.add(Heading('进行中的战争（未记录结束时间）'));
+  blocks.add(TableBlock(['开战', '战争', '类型', '攻方', '守方', '持续', '累计死亡'], [
     for (final w in ongoing.take(40))
       [
-        '${Fmt.ModYears((w['created_time'] as num?) ?? 0)}',
+        Fmt.date((w['created_time'] as num?) ?? 0),
         w['name'] ?? '?',
+        Zh.warType(w['war_type'] as String?),
+        s.warSide(w, 'list_attackers').join('、'),
+        s.warSide(w, 'list_defenders').join('、'),
+        '至今 ${s.warYears(w)} 年',
+        Fmt.n(w['total_deaths']),
+      ],
+  ], note: '"累计死亡" 为存档字段；已亡国参战方仍会列出，含一方已亡的"僵尸战争"。'));
+
+  // 全部战争：按开战时间正序，附持续时间
+  final all = s.wars.toList()..sort((a, b) => ((a['created_time'] as num?) ?? 0).compareTo((b['created_time'] as num?) ?? 0));
+  blocks.add(Heading('历代战争一览（按开战时间正序）'));
+  blocks.add(TableBlock(['开战', '结束', '持续', '战争', '类型', '攻方', '守方', '累计死亡'], [
+    for (final w in all)
+      [
+        Fmt.date((w['created_time'] as num?) ?? 0),
+        WorldSnapshot.warEnd(w) == null ? '进行中' : Fmt.date(WorldSnapshot.warEnd(w)!),
+        '${s.warYears(w)} 年',
+        w['name'] ?? '?',
+        Zh.warType(w['war_type'] as String?),
         s.warSide(w, 'list_attackers').join('、'),
         s.warSide(w, 'list_defenders').join('、'),
         Fmt.n(w['total_deaths']),
       ],
-  ], note: '"累计死亡" 为存档 total_deaths 字段；已亡国参战方仍会列出。'));
-  final all = s.wars.toList()..sort((a, b) => ((b['total_deaths'] as num?) ?? 0).compareTo((a['total_deaths'] as num?) ?? 0));
-  final big = all.where((w) => ((w['total_deaths'] as num?) ?? 0) > 0).take(12).toList();
-  if (big.isNotEmpty) {
-    blocks.add(ChartBar('历代大战（按累计死亡，TOP12）', [
-      for (final w in big) '${Fmt.ModYears((w['created_time'] as num?) ?? 0)} ${w['name']}'
-    ], [for (final w in big) ((w['total_deaths'] as num?) ?? 0).toDouble()], horizontal: true, valueLabel: '死亡'));
+  ], note: '持续年数 = 结束年 − 开战年（进行中算到存档年份）；未参战方变更不另计。'));
+
+  final big = all.where((w) => ((w['total_deaths'] as num?) ?? 0) > 0).toList()..sort((a, b) => ((b['total_deaths'] as num?) ?? 0).compareTo((a['total_deaths'] as num?) ?? 0));
+  final big12 = big.take(12).toList();
+  if (big12.isNotEmpty) {
+    blocks.add(ChartBar('历代大战（按累计死亡，前 12）', [for (final w in big12) '${Fmt.ModYears((w['created_time'] as num?) ?? 0)}年 ${w['name']}'], [for (final w in big12) ((w['total_deaths'] as num?) ?? 0).toDouble()], horizontal: true, valueLabel: '死亡'));
   }
-  // 战争年度（统计库）
-  final wt = s.stats.yearlyTable('War');
-  if (wt != null) {
-    final rows = s.stats.query('select timestamp, sum(deaths) as d, count(*) as n from "$wt" group by timestamp order by timestamp');
-    final pts = [for (final r in rows) (x: (r['timestamp'] as num).toDouble(), y: ((r['d'] as num?) ?? 0).toDouble())];
-    if (pts.length > 1) blocks.add(ChartLine('战争死亡（统计库 WarYearly，按年合计）', [LineSeries('死亡', pts)], yLabel: '人'));
+  // 战争死亡（合并各采样表，按年合计）
+  final byYear = <int, double>{};
+  for (final w in s.wars) {
+    final id = w['id'];
+    if (id is! int) continue;
+    for (final r in s.stats.mergedSeries('War', id: id, columns: const ['deaths'])) {
+      final d = r['deaths'];
+      if (d is num) byYear[(r['year'] as num).round()] = (byYear[(r['year'] as num).round()] ?? 0) + d.toDouble();
+    }
   }
+  final pts = [for (final e in byYear.entries.toList()..sort((a, b) => a.key.compareTo(b.key))) (x: e.key.toDouble(), y: e.value)];
+  if (pts.length > 1) blocks.add(ChartLine('战争死亡（按年合计，合并各采样精度）', [LineSeries('死亡', pts)], yLabel: '人'));
   blocks.add(MapBlock('地图：各国现存地盘（按城市归属着色）', kind: 'kingdoms', width: s.regions.map?.width ?? 120, height: s.regions.map?.height ?? 104, note: '每格按最近城市的国家着色，仅供看势力范围'));
   return Chapter('三、战争', blocks, anchor: 'wars');
 }
 
-// ───────────────────────── 第六部分 地理与辖区 ─────────────────────────
+// ───────────────────────── 第四部分 地理与辖区 ─────────────────────────
 Chapter regionsChapter(WorldSnapshot s) {
   final blocks = <Block>[];
   final cultName = {for (final c in s.cultures) c['id'] as int: c['name'] as String? ?? '文化${c['id']}'};
@@ -245,8 +257,8 @@ Chapter regionsChapter(WorldSnapshot s) {
     final p = s.cityPos(c);
     final reg = s.cityRegion(c);
     final f = Mod.cityFoundingInfo(c);
-    final eco = Mod.ecoMix(c);
-    final ecoTop = (eco.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(2).map((e) => '${e.key}${(e.value * 100).round()}%').join(' ');
+    final eco = Mod.ecoMix(c).entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final ex = Mod.exonyms(c).values.toSet().join('/');
     cityRows.add([
       c['name'],
       p == null ? '—' : '(${p.x.round()},${p.y.round()})',
@@ -256,13 +268,13 @@ Chapter regionsChapter(WorldSnapshot s) {
       reg == null ? '—' : (reg.isSea ? '海' : '${reg.ordinal}'),
       '${f.year ?? '—'}',
       f.mother ?? '独立建城',
-      ecoTop,
+      Zh.eco(eco.take(2)),
       '${Mod.firstTradeYear(c) ?? '—'}',
-      Mod.exonyms(c).values.toSet().join('/').isEmpty ? '—' : Mod.exonyms(c).values.toSet().join('/'),
+      ex.isEmpty ? '—' : ex,
     ]);
   }
   blocks.add(TableBlock(['城市', '坐标(格)', '人口', '国家', '领主', '辖区', '建城年', '母城(殖民来源)', '生态', '首次外记', '他文化称呼'], cityRows,
-      note: '"母城" 来自模组 city-origin.foundedAs（谁派的移民建城）；"首次外记" = 首次与他文化贸易/被记载的年份。坐标 y 小为南。'));
+      note: '"母城" 来自模组记录（谁派的移民建城），保留英文的为模组早期记录的原名；"首次外记" = 首次与他文化贸易/被记载的年份。坐标下方为南。'));
 
   // 殖民谱系
   final gene = <String, List<String>>{};
@@ -281,7 +293,8 @@ Chapter regionsChapter(WorldSnapshot s) {
   }
   final ecoTotal = ecoAgg.values.fold(0.0, (a, b) => a + b);
   if (ecoTotal > 0) {
-    blocks.add(ChartBar('城市生态构成（人口加权）', [for (final e in ecoAgg.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) e.key], [for (final e in ecoAgg.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) e.value / ecoTotal], valueLabel: '占比'));
+    final sorted = ecoAgg.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    blocks.add(ChartBar('城市生态构成（人口加权）', [for (final e in sorted) Zh.token(e.key)], [for (final e in sorted) e.value / ecoTotal], valueLabel: '占比'));
   }
   return Chapter('四、地理与辖区', blocks, anchor: 'regions');
 }
@@ -292,9 +305,9 @@ Chapter healthChapter(WorldSnapshot s) {
   final wy = worldYearly(s);
   final plague = points(wy, 'deaths_plague');
   final infected = points(wy, 'infected');
-  blocks.add(ChartLine('世界疫死与感染（WorldYearly）', [
+  blocks.add(ChartLine('世界疫死与感染（开图至今）', [
     if (plague.isNotEmpty) LineSeries('疫死（当年）', plague),
-    if (infected.isNotEmpty) LineSeries('感染人数', infected),
+    if (infected.isNotEmpty) LineSeries('感染人数', infected, dash: true),
   ], yLabel: '人'));
   if (plague.isNotEmpty) {
     var peak = plague.first;
@@ -312,20 +325,21 @@ Chapter healthChapter(WorldSnapshot s) {
     blocks.add(Paragraph('统计库记录：疫死累计 **${total.round()}** 人，峰值 **${peak.y.round()}** 人/年（${peak.x.round()} 年），有疫死的年份范围 ${first.round()}–${last.round()} 年。'));
   }
   // 城市疫死
-  final cityPlague = <(String, int)>[];
+  final cityPlagueList = <(String, int)>[];
+  final cityByName = {for (final c in s.cities) c['name'] as String: c};
   for (final c in s.cities) {
     final rows = cityYearly(s, c['id'] as int, ['deaths_plague']);
     final sum = rows.fold(0, (a, r) => a + (((r['deaths_plague'] as num?) ?? 0).toInt()));
-    if (sum > 0) cityPlague.add((c['name'] as String, sum));
+    if (sum > 0) cityPlagueList.add((c['name'] as String, sum));
   }
-  cityPlague.sort((a, b) => b.$2.compareTo(a.$2));
-  if (cityPlague.isNotEmpty) {
-    blocks.add(ChartBar('城市疫死累计（TOP15）', [for (final e in cityPlague.take(15)) e.$1], [for (final e in cityPlague.take(15)) e.$2.toDouble()], horizontal: true, valueLabel: '人'));
-    final topCity = cityPlague.first;
-    final rows = cityYearly(s, s.cities.firstWhere((c) => c['name'] == topCity.$1)['id'] as int, ['deaths_plague', 'population']);
+  cityPlagueList.sort((a, b) => b.$2.compareTo(a.$2));
+  if (cityPlagueList.isNotEmpty) {
+    blocks.add(ChartBar('城市疫死累计（前 15）', [for (final e in cityPlagueList.take(15)) e.$1], [for (final e in cityPlagueList.take(15)) e.$2.toDouble()], horizontal: true, valueLabel: '人'));
+    final topCity = cityPlagueList.first;
+    final rows = cityYearly(s, (cityByName[topCity.$1]?['id'] ?? s.cities.first['id']) as int, ['deaths_plague', 'population']);
     blocks.add(ChartLine('重灾区 ${topCity.$1}：人口与疫死', [
       LineSeries('人口', points(rows, 'population')),
-      LineSeries('疫死', points(rows, 'deaths_plague')),
+      LineSeries('疫死', points(rows, 'deaths_plague'), dash: true),
     ], yLabel: '人'));
   }
   // 国家疫死
@@ -336,8 +350,8 @@ Chapter healthChapter(WorldSnapshot s) {
     if (sum > 0) kd.add((k['name'] as String, sum));
   }
   kd.sort((a, b) => b.$2.compareTo(a.$2));
-  if (kd.isNotEmpty) blocks.add(TableBlock(['国家', '疫死累计（存续期间）'], [for (final e in kd.take(12)) [e.$1, '${e.$2}']], note: '已灭亡国家的疫死不在 KingdomYearly 中（表只含现存国家）。'));
-  blocks.add(Callout('疫死口径：WorldYearly.deaths_plague 为当年死于瘟疫的人数；感染人数见 infected 列。统计库只对现存实体保留序列，亡国的损失只能从编年日志推断。', kind: 'note'));
+  if (kd.isNotEmpty) blocks.add(TableBlock(['国家', '疫死累计（存续期间）'], [for (final e in kd.take(12)) [e.$1, '${e.$2}']], note: '已灭亡国家的疫死不在年度表中（表只含现存国家）。'));
+  blocks.add(Callout('疫死口径：当年死于瘟疫的人数；感染人数见"感染"列。统计库只对现存实体保留序列，亡国的损失只能从事件日志推断。', kind: 'note'));
   return Chapter('五、瘟疫与健康', blocks, anchor: 'health');
 }
 
@@ -346,7 +360,7 @@ Chapter historyChapter(WorldSnapshot s) {
   final blocks = <Block>[];
   final ev = s.stats.logEvents(limit: 2000);
   if (ev.isEmpty) {
-    blocks.add(Callout('统计库无 WorldLogMessage（旧版存档）。', kind: 'warn'));
+    blocks.add(Callout('统计库无事件日志（旧版存档）。', kind: 'warn'));
     return Chapter('六、历史年表', blocks, anchor: 'history');
   }
   final counts = <String, int>{};
@@ -354,29 +368,44 @@ Chapter historyChapter(WorldSnapshot s) {
     counts[e.assetId] = (counts[e.assetId] ?? 0) + 1;
   }
   final cs = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-  blocks.add(Paragraph('事件日志共 ${ev.length} 条（统计库保留最近 2000 条），时间范围 ${ev.last.year.round()}–${ev.first.year.round()} 年。'));
-  blocks.add(ChartBar('事件类型分布', [for (final e in cs.take(15)) e.key], [for (final e in cs.take(15)) e.value.toDouble()], horizontal: true));
-  final important = {
+  blocks.add(Paragraph('事件日志共 ${ev.length} 条（统计库最多保留最近 2000 条），时间范围 ${ev.last.year.round()}–${ev.first.year.round()} 年。'));
+  blocks.add(ChartBar('事件类型分布（前 15）', [for (final e in cs.take(15)) Zh.event(e.key)], [for (final e in cs.take(15)) e.value.toDouble()], horizontal: true, valueLabel: '条'));
+  const important = {
     'kingdom_destroyed': '国家灭亡',
-    'king_new': '新君即位',
-    'king_killed': '国王被杀',
-    'king_dead': '国王去世',
-    'city_new': '新城建立',
     'kingdom_new': '新国家建立',
-    'diplomacy_war_ended': '战争结束',
+    'king_new': '新君即位',
+    'king_killed': '君主被杀',
+    'king_dead': '君主去世',
+    'city_new': '新城建立',
+    'city_destroyed': '城市毁灭',
     'diplomacy_war_started': '战争爆发',
+    'diplomacy_war_ended': '战争结束',
+    'alliance_new': '同盟成立',
+    'alliance_dissolved': '同盟解散',
+    'kingdom_shattered': '国家崩溃',
   };
-  final picked = ev.where((e) => important.containsKey(e.assetId)).toList();
-  blocks.add(Heading('大事记（灭亡/建国/新君/新城/战争，最近 60 条）'));
-  blocks.add(TableBlock(['年', '事件', '对象', '补充'], [
-    for (final e in picked.take(60))
-      ['${e.year.round()}', important[e.assetId] ?? e.assetId, e.special1 ?? '', [e.special2, e.special3].whereType<String>().join(' / ')],
-  ], note: '统计库只保留最近 2000 条日志，更早历史需 chronicle.dat（结构未破译）。'));
+  final picked = ev.where((e) => important.containsKey(e.assetId)).toList()
+    ..sort((a, b) => a.timestamp.compareTo(b.timestamp)); // 正序：从早到晚
+  // 大事密度：每 25 年一段
+  final dens = <int, int>{};
+  for (final e in picked) {
+    final b = (e.year / 25).floor() * 25;
+    dens[b] = (dens[b] ?? 0) + 1;
+  }
+  final densKeys = dens.keys.toList()..sort();
+  if (densKeys.length > 1) {
+    blocks.add(ChartBar('大事密度（每 25 年的重大事件数）', [for (final k in densKeys) '$k–${k + 24}'], [for (final k in densKeys) dens[k]!.toDouble()], valueLabel: '件'));
+  }
+  blocks.add(Heading('大事记（灭亡/建国/新君/新城/战争，按时间正序）'));
+  blocks.add(TableBlock(['时间', '事件', '对象', '补充'], [
+    for (final e in picked.take(300))
+      [Fmt.date(e.timestamp), important[e.assetId] ?? Zh.event(e.assetId), e.special1 ?? '', [e.special2, e.special3].whereType<String>().join(' / ')],
+  ], note: '时间为存档 tick 换算的近似月份（60 tick = 1 年，5 tick ≈ 1 月）；统计库只保留最近 2000 条日志，更早历史需解码 chronicle.dat。'));
   // 亡国名录
-  final destroyed = ev.where((e) => e.assetId == 'kingdom_destroyed').toList();
+  final destroyed = ev.where((e) => e.assetId == 'kingdom_destroyed').toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
   if (destroyed.isNotEmpty) {
-    blocks.add(Heading('日志期内的亡国'));
-    blocks.add(TableBlock(['年', '国家'], [for (final e in destroyed) ['${e.year.round()}', e.special1 ?? '']]));
+    blocks.add(Heading('日志期内的亡国（按时间正序）'));
+    blocks.add(TableBlock(['时间', '国家'], [for (final e in destroyed) [Fmt.date(e.timestamp), e.special1 ?? '']]));
   }
   return Chapter('六、历史年表', blocks, anchor: 'history');
 }
@@ -395,13 +424,20 @@ Chapter appendixChapter(WorldSnapshot s) {
       ['游戏/地图版本', '${g['gameVersion']}'],
       ['启用模组', '${(g['mods'] as Map).entries.map((e) => '${e.key}${e.value == '' ? '' : ' ${e.value}'}').join('; ')}'],
       ['chronicle.dat', s.chronicle == null ? '无' : '${s.chronicle}'],
+      ['存档名', s.bundle.label],
     ]),
     Heading('口径说明'),
-    const Paragraph('- 年份：60 ticks = 1 年；存档年份取人物最新 created_time。\n- 坐标：格（8 像素 = 1 格），x 向东，**y 小为南**（与游戏画面一致）。\n- 辖区边界：来自模组 `vd_region3_tiles` 像素图（1 字节头 + raw-deflate + varint 行程编码）；值 1 为海。\n- "进行中战争" = 未记录结束时间，含一方已亡的僵尸战争。\n- 统计库序列只含现存实体；亡国数据只能从日志推断。'),
+    const Paragraph(
+        '- 年份：60 tick = 1 年；存档年份取人物最新出现时间。\n'
+        '- 坐标：格（8 像素 = 1 格），x 向东，**y 小为南**（与游戏画面一致）。\n'
+        '- 辖区边界：来自模组 `vd_region3_tiles` 像素图（1 字节头 + raw-deflate + varint 行程编码）；值 1 为海。\n'
+        '- "进行中战争" = 未记录结束时间，含一方已亡的僵尸战争。\n'
+        '- 历史曲线：统计库按"越近越细"分表（近年逐年、远年 5/10/50/100 年一采），报告已合并为一条全历史曲线；粗采样点的"当年"数值是模组/游戏的区间累计口径。\n'
+        '- 统计库序列只含现存实体；亡国数据只能从事件日志推断。\n'
+        '- 多个存档：按导出时间聚类配对，同一簇里有多份存档时再按文件夹或"地图年份 ↔ 统计库最后年份"配对；同名存档自动编号。'),
     Heading('解析告警'),
     Callout((g['warnings'] as List).isEmpty ? '无告警。' : (g['warnings'] as List).join('\n'), kind: 'warn'),
     Heading('未知/推测字段（不作为结论）'),
     const Paragraph('- 辖区表 f11（指标 250–350）、f19、f12–f14 三组计数器：语义未确认，报告不展示。\n- 天气类型号：模组未存图例。\n- chronicle.dat（CHRN v4）：仅解析头部，主体结构未破译。'),
   ], anchor: 'appendix');
 }
-
