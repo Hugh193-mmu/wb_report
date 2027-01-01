@@ -17,7 +17,7 @@ import 'report_service.dart';
 void main() {
   if (_isAndroid) {
     // Android 上 sqlite3 需要在使用前打开随 APK 打包的 libsqlite3.so
-    sqlite3_flutter_libs.applyWorkaroundToOpenSqliteOnAndroid();
+    applyWorkaroundToOpenSqliteOnAndroid();
   }
   runApp(const WbReportApp());
 }
@@ -124,7 +124,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 6),
                     Text(
                         _isAndroid
-                            ? '在文件选择器里进入 WorldBox 导出目录，把同一次导出的 map.wbox（或 .wbax）和 map_stats.s3db 一起选中（可多选、可含 map.meta、chronicle.dat、preview.png）。同一世界的多次导出可以一起选，软件会按年份自动配对，生成可用浏览器打开的 HTML 报告。'
+                            ? '在文件选择器里进入 WorldBox 导出目录，把同一次导出的 map.wbox（或 .wbax）和 map_stats.s3db 一起选中（可多选、可含 map.meta、chronicle.dat、preview.png）。同一世界的多次导出可以一起选，软件会按年份自动配对，生成可用浏览器打开的 HTML 报告。' +
                                 '提示：若在"Android/data"下找不到导出文件，请先用系统文件管理器把导出文件夹复制到"下载"目录。',
                         style: Theme.of(context).textTheme.bodySmall),
                   if (!_isAndroid)
