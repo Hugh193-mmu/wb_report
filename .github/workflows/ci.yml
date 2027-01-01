@@ -58,12 +58,42 @@ jobs:
           flutter create --platforms=android --project-name wb_report_app --org cn.wbreport .
           # 应用显示名改为中文
           sed -i 's/android:label="wb_report_app"/android:label="WorldBox报告"/' android/app/src/main/AndroidManifest.xml
-          # 插件（file_picker 等）要求 compileSdk >= 36：安装平台并修改应用模块的 compileSdk
+          # 插件（file_picker 等自带 compileSdk 34）要求 >= 36：
+          # ① 安装 android-36 平台
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null || true
+          # ② 应用模块 compileSdk = 36（兼容 kts / groovy）
           for g in android/app/build.gradle.kts android/app/build.gradle; do
             [ -f "$g" ] && sed -i -E 's/compileSdk[[:space:]]*=[[:space:]]*[^[:space:]]+/compileSdk = 36/; s/compileSdk[[:space:]]+[0-9]+/compileSdk 36/' "$g" || true
           done
-          grep -n "compileSdk" android/app/build.gradle* || true
+          # ③ 根 gradle：对**所有** Android 模块（含 file_picker 等插件子工程）强制 compileSdk 36
+          if [ -f android/build.gradle.kts ]; then
+            cat >> android/build.gradle.kts <<'KOTLIN'
+
+          // wb_report：所有 Android 模块（含 file_picker 等插件子工程）统一 compileSdk 36
+          subprojects {
+              afterEvaluate {
+                  val androidExt = extensions.findByName("android")
+                  if (androidExt is com.android.build.gradle.BaseExtension) {
+                      androidExt.compileSdkVersion(36)
+                  }
+              }
+          }
+          KOTLIN
+          elif [ -f android/build.gradle ]; then
+            cat >> android/build.gradle <<'GROOVY'
+
+          // wb_report：所有 Android 模块（含 file_picker 等插件子工程）统一 compileSdk 36
+          subprojects {
+              afterEvaluate { project ->
+                  if (project.extensions.findByName('android') != null) {
+                      project.android.compileSdkVersion(36)
+                  }
+              }
+          }
+          GROOVY
+          fi
+          echo "---- compileSdk 设置检查 ----"
+          grep -n "compileSdk" android/build.gradle* android/app/build.gradle* || true
           flutter pub get
           flutter build apk --release
       - name: Rename APK
