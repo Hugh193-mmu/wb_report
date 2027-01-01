@@ -1,0 +1,13 @@
+name: wb_analysis
+description: WorldBox 存档报告——分析器（政治/战争/地理/瘟疫/历史…），输出章节与图表规格。
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  wb_decoder:
+    path: ../wb_decoder
+  wb_model:
+    path: ../wb_model

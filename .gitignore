@@ -1,0 +1,28 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+pubspec_overrides.yaml
+build/
+**/build/
+**/.dart_tool/
+*.iml
+.idea/
+.vscode/
+# Flutter 平台目录由 CI 的 `flutter create` 生成（本仓库只保留 lib/ 与 pubspec）
+apps/desktop/windows/
+apps/desktop/android/
+apps/desktop/ios/
+apps/desktop/linux/
+apps/desktop/macos/
+apps/desktop/web/
+apps/desktop/test/
+# 输出与缓存
+report/
+out/
+*.log
+# 私有测试存档不入库
+tools/golden/*.wbox
+tools/golden/*.wbax
+tools/golden/*.s3db
+tools/golden/*.meta
+tools/golden/*.dat

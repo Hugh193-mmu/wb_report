@@ -1,0 +1,13 @@
+name: wb_decoder
+description: WorldBox 存档解码层：wbox/wbax/meta、SQLite 统计库、辖区像素图、模组字段。纯 Dart，无 UI 依赖。
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  sqlite3: ^2.4.0
+
+dev_dependencies:
+  test: ^1.25.0

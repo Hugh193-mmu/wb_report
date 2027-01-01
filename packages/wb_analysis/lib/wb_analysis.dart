@@ -1,0 +1,5 @@
+/// wb_analysis —— 分析器：把 WorldSnapshot 解读为章节与图表规格（渲染无关）。
+library;
+
+export 'src/blocks.dart';
+export 'src/analyzers.dart';

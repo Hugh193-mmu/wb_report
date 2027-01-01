@@ -1,0 +1,27 @@
+name: wb_report_app
+description: WorldBox 存档报告生成器（桌面/手机，一套 UI）。
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  wb_decoder:
+    path: ../../packages/wb_decoder
+  wb_model:
+    path: ../../packages/wb_model
+  wb_analysis:
+    path: ../../packages/wb_analysis
+  wb_render:
+    path: ../../packages/wb_render
+  sqlite3_flutter_libs: ^0.5.0   # 桌面/Android 自带 sqlite3 动态库
+  file_picker: ^8.0.0
+  path_provider: ^2.1.0
+  url_launcher: ^6.2.0
+  share_plus: ^9.0.0
+
+flutter:
+  uses-material-design: true

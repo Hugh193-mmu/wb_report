@@ -1,0 +1,11 @@
+name: wb_model
+description: WorldBox 存档报告——统一数据模型（WorldSnapshot）。
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  wb_decoder:
+    path: ../wb_decoder

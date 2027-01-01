@@ -1,0 +1,11 @@
+name: wb_render
+description: WorldBox 存档报告——渲染器（自包含 HTML + 内联 SVG 图表、Markdown）。
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  wb_analysis:
+    path: ../wb_analysis

@@ -1,0 +1,56 @@
+// 一键生成存档报告。
+//   dart run bin/wb_report.dart <存档目录或文件...> [--out 输出目录] [--skip politics,wars]
+// 输出：<目录>/<存档名>/报告.html、报告.md、assets/*.svg
+import 'dart:io';
+
+import 'package:wb_analysis/wb_analysis.dart';
+import 'package:wb_decoder/wb_decoder.dart';
+import 'package:wb_model/wb_model.dart';
+import 'package:wb_render/wb_render.dart';
+
+void main(List<String> args) async {
+  final inputs = <String>[];
+  String? out;
+  final skip = <String>{};
+  for (var i = 0; i < args.length; i++) {
+    final a = args[i];
+    if (a == '--out') {
+      out = args[++i];
+    } else if (a == '--skip') {
+      skip.addAll(args[++i].split(','));
+    } else {
+      inputs.add(a);
+    }
+  }
+  if (inputs.isEmpty) {
+    stderr.writeln('用法：dart run bin/wb_report.dart <存档目录或文件...> [--out 目录] [--skip politics,wars,...]');
+    exit(2);
+  }
+  final bundles = SaveBundle.resolve(inputs);
+  if (bundles.isEmpty) {
+    stderr.writeln('未找到可配对的存档（需要 *_map.wbox|wbax 与 *_map_stats.s3db，按导出时间聚类配对）');
+    exit(2);
+  }
+  stdout.writeln('发现 ${bundles.length} 个存档');
+  var failed = 0;
+  for (final b in bundles) {
+    final dir = Directory('${out ?? 'report'}/${safe(b.label)}')..createSync(recursive: true);
+    final t0 = DateTime.now();
+    try {
+      final s = WorldSnapshot.load(b);
+      final chapters = buildChapters(s, skip: skip);
+      final report = Report(title: '世界报告 · ${s.year} 年', generatedAt: DateTime.now(), year: s.year, chapters: chapters, snapshotLabel: '${b.label}（人口 ${s.population}）');
+      File('${dir.path}/报告.html').writeAsStringSync(HtmlRender.reportHtml(report, s));
+      final (md, _) = HtmlRender.reportMarkdown(report, s, dir);
+      File('${dir.path}/报告.md').writeAsStringSync(md);
+      s.close();
+      stdout.writeln('✓ ${b.label} → ${dir.path}  (${DateTime.now().difference(t0).inMilliseconds} ms)');
+    } catch (e, st) {
+      failed++;
+      stderr.writeln('✗ ${b.label}: $e\n$st');
+    }
+  }
+  exit(failed == 0 ? 0 : 1);
+}
+
+String safe(String s) => s.replaceAll(RegExp(r'[^0-9A-Za-z一-龥._-]'), '_');
