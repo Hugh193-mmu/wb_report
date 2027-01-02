@@ -3,13 +3,25 @@ import 'dart:io';
 import 'package:wb_analysis/wb_analysis.dart';
 import 'package:wb_model/wb_model.dart';
 
+import 'report_theme.dart';
 import 'svg_charts.dart';
 
 /// HTML（自包含，内联 SVG）与 Markdown（图表落为 .svg 文件）渲染。
+///
+/// 视觉改版（v0.3）：页头改为渐变 Hero + 指标卡，章节卡片化，导航胶囊化，
+/// 表格/提示框/图表统一为现代圆角卡片风格；样式集中放在 report_theme.dart。
 class HtmlRender {
   HtmlRender._();
 
   static const regionPalette = ['#dbe9f5', '#8dd3c7', '#ffffb3', '#bebada', '#fb8072', '#80b1d3', '#fdb462', '#b3de69', '#fccde5', '#bc80bd', '#ffed6f', '#a6cee3', '#fb9a99', '#cab2d6', '#b2df8a', '#1f78b4', '#33a02c', '#e31a1c', '#ff7f00', '#6a3d9a', '#b15928', '#fbb4ae', '#b3cde3', '#ccebc5', '#decbe4', '#fed9a6', '#e5d8bd', '#f2f2f2', '#c7e9c0', '#40b3d2'];
+
+  /// 去掉章节标题里的"一、"前缀，编号交给角标显示。
+  static String _chapterTitle(String title) {
+    final m = RegExp(r'^\s*[一二三四五六七八九十]+、\s*').firstMatch(title);
+    return m == null ? title : title.substring(m.end);
+  }
+
+  static String _index(int i) => (i + 1).toString().padLeft(2, '0');
 
   /// 地图 SVG（游戏视角：y 小 = 南，在底部）。
   static String mapSvg(WorldSnapshot s, String kind) {
@@ -75,9 +87,9 @@ class HtmlRender {
       final yy = (h - p.y) * cell;
       final xx = p.x * cell;
       final isCap = s.kingdoms.any((k) => k['capitalID'] == c['id']);
-      sb.write('<circle cx="${xx.toStringAsFixed(1)}" cy="${yy.toStringAsFixed(1)}" r="${r.toStringAsFixed(1)}" fill="#222" fill-opacity="0.85" stroke="#fff" stroke-width="${isCap ? 2 : 1}"/>');
+      sb.write('<circle cx="${xx.toStringAsFixed(1)}" cy="${yy.toStringAsFixed(1)}" r="${r.toStringAsFixed(1)}" fill="#0f172a" fill-opacity="0.85" stroke="#ffffff" stroke-width="${isCap ? 2 : 1}"/>');
       if (pop >= 30 || isCap) {
-        sb.write('<text x="${(xx + r + 2).toStringAsFixed(1)}" y="${(yy + 4).toStringAsFixed(1)}" font-size="11" fill="#111" paint-order="stroke" stroke="#fff" stroke-width="2.5" stroke-opacity="0.8">${SvgCharts.esc(c['name'] as String)}</text>');
+        sb.write('<text class="wb-c-city" x="${(xx + r + 2).toStringAsFixed(1)}" y="${(yy + 4).toStringAsFixed(1)}">${SvgCharts.esc(c['name'] as String)}</text>');
       }
     }
     // 辖区编号
@@ -88,12 +100,13 @@ class HtmlRender {
         final c = s.regions.map!.centroid(r.ordinal);
         if (c == null) continue;
         final n = (byReg[r.ordinal] ?? []).length;
-        sb.write('<text x="${(c.x * cell).toStringAsFixed(1)}" y="${((h - c.y) * cell + 4).toStringAsFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" fill="#1f2937" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-opacity="0.9">${r.ordinal}${n > 0 ? '·$n城' : ''}</text>');
+        sb.write('<text class="wb-c-city" x="${(c.x * cell).toStringAsFixed(1)}" y="${((h - c.y) * cell + 4).toStringAsFixed(1)}" text-anchor="middle">${r.ordinal}${n > 0 ? '·$n城' : ''}</text>');
       }
     }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 $W $H" width="100%" style="max-width:100%;background:#fff;border-radius:8px;font-family:system-ui,-apple-system,\'Noto Sans CJK SC\',\'Microsoft YaHei\',sans-serif">'
-        '<text x="8" y="${H - 6}" font-size="12" fill="#555">西南</text><text x="${W - 8}" y="${H - 6}" font-size="12" text-anchor="end" fill="#555">东南</text>'
-        '<text x="8" y="16" font-size="12" fill="#555">西北</text><text x="${W - 8}" y="16" font-size="12" text-anchor="end" fill="#555">东北</text>'
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 $W $H" width="100%" style="max-width:100%;font-family:system-ui,-apple-system,\'Noto Sans CJK SC\',\'Microsoft YaHei\',sans-serif">'
+        '${SvgCharts.style}'
+        '<text class="wb-c-axis" x="8" y="${H - 6}">西南</text><text class="wb-c-axis" x="${W - 8}" y="${H - 6}" text-anchor="end">东南</text>'
+        '<text class="wb-c-axis" x="8" y="16">西北</text><text class="wb-c-axis" x="${W - 8}" y="16" text-anchor="end">东北</text>'
         '${sb.toString()}</svg>';
   }
 
@@ -107,29 +120,43 @@ class HtmlRender {
 
   static String _inline(String text) => SvgCharts.esc(text).replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => '<b>${m[1]}</b>').replaceAll('\n', '<br>');
 
-  static String reportHtml(Report r, WorldSnapshot s) {
+  /// 生成自包含 HTML 报告。[theme] 为默认主题：dark（默认）/ light / auto（跟随系统），
+  /// 页面右下角有浮动按钮可随时切换并记忆。
+  static String reportHtml(Report r, WorldSnapshot s, {String theme = 'dark'}) {
     final sb = StringBuffer();
-    sb.write('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>${SvgCharts.esc(r.title)}</title><style>'
-        'body{font-family:system-ui,-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;color:#1f2937;margin:0;background:#f6f7f9;line-height:1.6}'
-        '.wrap{max-width:960px;margin:0 auto;padding:16px}'
-        'header{background:#1f4e79;color:#fff;padding:28px 20px;border-radius:12px}'
-        'header h1{margin:0 0 8px;font-size:24px}header .meta{font-size:13px;opacity:.9}'
-        'nav{position:sticky;top:0;background:#fff;border-bottom:1px solid #e5e7eb;z-index:5;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;border-radius:0 0 8px 8px}'
-        'nav a{font-size:13px;color:#1f4e79;text-decoration:none;padding:4px 10px;border-radius:999px;background:#eef3f8}'
-        'section{background:#fff;border-radius:12px;padding:16px 18px;margin:16px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}'
-        'h2{font-size:20px;margin:0 0 12px;border-left:4px solid #1f4e79;padding-left:10px}h3{font-size:16px;margin:18px 0 8px}'
-        'table{border-collapse:collapse;width:100%;font-size:13px;display:block;overflow-x:auto;white-space:nowrap}'
-        'th,td{border:1px solid #e5e7eb;padding:5px 8px;text-align:left}th{background:#f3f4f6;position:sticky;top:0}tr:nth-child(even) td{background:#fafafa}'
-        '.note{font-size:12px;color:#6b7280;margin:6px 0 12px}.callout{border-left:4px solid #60a5fa;background:#eff6ff;padding:10px 12px;border-radius:6px;font-size:13px;margin:10px 0}'
-        '.callout.warn{border-color:#f59e0b;background:#fffbeb}.callout.note{border-color:#9ca3af;background:#f9fafb}'
-        'p{font-size:14px}.chart{margin:8px 0 16px}.chart svg{width:100%;height:auto}'
-        '@media(max-width:600px){.wrap{padding:8px}section{padding:12px}h2{font-size:17px}}'
-        '</style></head><body><div class="wrap">');
-    sb.write('<header><h1>${SvgCharts.esc(r.title)}</h1><div class="meta">存档：${SvgCharts.esc(r.snapshotLabel)} · 年份 ${r.year} · 生成于 ${r.generatedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} · wb_report v${Fmt.version}（非官方工具）</div></header>');
-    sb.write('<nav>${r.chapters.map((c) => '<a href="#${c.id}">${SvgCharts.esc(c.title)}</a>').join('')}</nav>');
-    for (final c in r.chapters) {
-      sb.write('<section id="${c.id}"><h2>${SvgCharts.esc(c.title)}</h2>');
+    sb.write('${reportHtmlOpen('zh-CN', theme)}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>${SvgCharts.esc(r.title)}</title><style>${reportThemeCss}</style></head><body><div class="wrap">');
+
+    // Hero
+    sb.write('<header class="hero">'
+        '<span class="hero-badge">WorldBox 存档报告</span>'
+        '<h1>${SvgCharts.esc(r.title)}</h1>'
+        '<div class="hero-meta">'
+        '<span>存档：${SvgCharts.esc(r.snapshotLabel)}</span>'
+        '<span>生成于 ${r.generatedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')}</span>'
+        '<span>wb_report v${Fmt.version}（非官方工具）</span>'
+        '</div>');
+    if (r.highlights.isNotEmpty) {
+      sb.write('<div class="kpis">');
+      for (final h in r.highlights) {
+        sb.write('<div class="kpi"><div class="kpi-label">${SvgCharts.esc(h.label)}</div><div class="kpi-value">${SvgCharts.esc(h.value)}</div></div>');
+      }
+      sb.write('</div>');
+    }
+    sb.write('</header>');
+
+    // 章节导航
+    sb.write('<nav>');
+    for (var i = 0; i < r.chapters.length; i++) {
+      final c = r.chapters[i];
+      sb.write('<a href="#${c.id}"><span class="nav-index">${_index(i)}</span>${SvgCharts.esc(_chapterTitle(c.title))}</a>');
+    }
+    sb.write('</nav>');
+
+    // 章节
+    for (var i = 0; i < r.chapters.length; i++) {
+      final c = r.chapters[i];
+      sb.write('<section id="${c.id}"><h2><span class="sec-index">${_index(i)}</span>${SvgCharts.esc(_chapterTitle(c.title))}</h2>');
       for (final b in c.blocks) {
         if (b is Heading) {
           sb.write('<h3>${SvgCharts.esc(b.text)}</h3>');
@@ -151,7 +178,9 @@ class HtmlRender {
       }
       sb.write('</section>');
     }
-    sb.write('<footer style="font-size:12px;color:#6b7280;text-align:center;padding:12px">由 wb_report 生成 · 数据来自本地 WorldBox 存档与模组 custom_data</footer></div></body></html>');
+    sb.write('<footer>由 wb_report 生成 · 数据来自本地 WorldBox 存档与模组 custom_data · 内容含"推测/未知"标注，以附录口径说明为准</footer>');
+    sb.write(reportThemeToggle);
+    sb.write('</body></html>');
     return sb.toString();
   }
 
@@ -162,6 +191,14 @@ class HtmlRender {
     var n = 0;
     sb.writeln('# ${r.title}\n');
     sb.writeln('> 存档：${r.snapshotLabel} · 年份 ${r.year} · 生成于 ${r.generatedAt.toIso8601String().substring(0, 16).replaceAll('T', ' ')} · wb_report v${Fmt.version}（非官方工具）\n');
+    if (r.highlights.isNotEmpty) {
+      sb.writeln('| 指标 | 数值 |');
+      sb.writeln('|---|---|');
+      for (final h in r.highlights) {
+        sb.writeln('| ${h.label} | ${h.value} |');
+      }
+      sb.writeln();
+    }
     for (final c in r.chapters) {
       sb.writeln('\n## ${c.title}\n');
       for (final b in c.blocks) {

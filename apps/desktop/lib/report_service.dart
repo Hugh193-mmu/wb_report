@@ -18,6 +18,7 @@ class ReportService {
     List<SaveBundle> bundles,
     String outRoot, {
     Set<String> skip = const {},
+    String theme = 'dark',
   }) {
     final payloads = [for (final b in bundles) (b.metaPath, b.mapPath, b.statsPath, b.chroniclePath, b.previewPath, b.label)];
     return Isolate.run(() {
@@ -36,18 +37,31 @@ class ReportService {
           }
           final dir = Directory('$outRoot/$name')..createSync(recursive: true);
           final chapters = buildChapters(s, skip: skip);
+          // 供桌面端"报告速览"用：从已生成的章节里挑三个代表性图表
+          ChartLine? firstLine;
+          ChartBar? firstBar;
+          ChartPie? firstPie;
+          for (final c in chapters) {
+            for (final b in c.blocks) {
+              if (b is ChartLine && firstLine == null) firstLine = b;
+              if (b is ChartBar && firstBar == null) firstBar = b;
+              if (b is ChartPie && firstPie == null) firstPie = b;
+            }
+          }
+          final charts = <Block>[if (firstLine != null) firstLine, if (firstBar != null) firstBar, if (firstPie != null) firstPie];
           final report = Report(
             title: '世界报告 · ${s.year} 年',
             generatedAt: DateTime.now(),
             year: s.year,
             chapters: chapters,
+            highlights: reportHighlights(s),
             snapshotLabel: '${p.$6}（${s.year} 年，人口 ${s.population}）',
           );
-          File('${dir.path}/报告.html').writeAsStringSync(HtmlRender.reportHtml(report, s));
+          File('${dir.path}/报告.html').writeAsStringSync(HtmlRender.reportHtml(report, s, theme: theme));
           final (md, _) = HtmlRender.reportMarkdown(report, s, dir);
           File('${dir.path}/报告.md').writeAsStringSync(md);
           s.close();
-          results.add(GenerateResult.ok(label: '${p.$6}（${s.year} 年）', year: report.year, population: s.population, outDir: dir.path, htmlPath: '${dir.path}/报告.html', ms: DateTime.now().difference(t0).inMilliseconds));
+          results.add(GenerateResult.ok(label: '${p.$6}（${s.year} 年）', year: report.year, population: s.population, outDir: dir.path, htmlPath: '${dir.path}/报告.html', ms: DateTime.now().difference(t0).inMilliseconds, charts: charts));
         } catch (e, st) {
           results.add(GenerateResult.fail(label: p.$6, outDir: outRoot, error: '$e\n$st'));
         }
@@ -60,13 +74,14 @@ class ReportService {
 }
 
 class GenerateResult {
-  GenerateResult.ok({required this.label, required this.year, required this.population, required this.outDir, required this.htmlPath, required this.ms})
+  GenerateResult.ok({required this.label, required this.year, required this.population, required this.outDir, required this.htmlPath, required this.ms, this.charts = const []})
       : error = null;
   GenerateResult.fail({required this.label, required this.outDir, required this.error})
       : year = 0,
         population = 0,
         ms = 0,
-        htmlPath = null;
+        htmlPath = null,
+        charts = const [];
 
   final String label;
   final int year;
@@ -74,6 +89,9 @@ class GenerateResult {
   final String outDir;
   final String? htmlPath;
   final int ms;
+
+  /// 报告里的代表性图表（桌面端速览用）。
+  final List<Block> charts;
   final String? error;
   bool get ok => error == null;
 }

@@ -4,3 +4,4 @@ library;
 export 'src/blocks.dart';
 export 'src/zh.dart';
 export 'src/analyzers.dart';
+export 'src/highlights.dart';

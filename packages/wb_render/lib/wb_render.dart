@@ -3,3 +3,4 @@ library;
 
 export 'src/html.dart';
 export 'src/svg_charts.dart';
+export 'src/report_theme.dart';

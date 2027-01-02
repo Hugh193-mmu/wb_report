@@ -1,5 +1,5 @@
 // 一键生成存档报告。
-//   dart run bin/wb_report.dart <存档目录或文件...> [--out 输出目录] [--skip politics,wars]
+//   dart run bin/wb_report.dart <存档目录或文件...> [--out 输出目录] [--skip politics,wars] [--theme dark|light|auto]
 // 输出：<目录>/<存档名>/报告.html、报告.md、assets/*.svg
 import 'dart:io';
 
@@ -11,6 +11,7 @@ import 'package:wb_render/wb_render.dart';
 void main(List<String> args) async {
   final inputs = <String>[];
   String? out;
+  var theme = 'dark';
   final skip = <String>{};
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
@@ -18,12 +19,14 @@ void main(List<String> args) async {
       out = args[++i];
     } else if (a == '--skip') {
       skip.addAll(args[++i].split(','));
+    } else if (a == '--theme') {
+      theme = args[++i];
     } else {
       inputs.add(a);
     }
   }
   if (inputs.isEmpty) {
-    stderr.writeln('用法：dart run bin/wb_report.dart <存档目录或文件...> [--out 目录] [--skip politics,wars,...]');
+    stderr.writeln('用法：dart run bin/wb_report.dart <存档目录或文件...> [--out 目录] [--skip politics,wars,...] [--theme dark|light|auto]');
     exit(2);
   }
   final bundles = SaveBundle.resolve(inputs);
@@ -45,8 +48,8 @@ void main(List<String> args) async {
       }
       final dir = Directory('${out ?? 'report'}/$name')..createSync(recursive: true);
       final chapters = buildChapters(s, skip: skip);
-      final report = Report(title: '世界报告 · ${s.year} 年', generatedAt: DateTime.now(), year: s.year, chapters: chapters, snapshotLabel: '${b.label}（${s.year} 年，人口 ${s.population}）');
-      File('${dir.path}/报告.html').writeAsStringSync(HtmlRender.reportHtml(report, s));
+      final report = Report(title: '世界报告 · ${s.year} 年', generatedAt: DateTime.now(), year: s.year, chapters: chapters, snapshotLabel: '${b.label}（${s.year} 年，人口 ${s.population}）', highlights: reportHighlights(s));
+      File('${dir.path}/报告.html').writeAsStringSync(HtmlRender.reportHtml(report, s, theme: theme));
       final (md, _) = HtmlRender.reportMarkdown(report, s, dir);
       File('${dir.path}/报告.md').writeAsStringSync(md);
       s.close();

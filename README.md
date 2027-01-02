@@ -4,17 +4,17 @@
 
 > 非官方工具，仅读取本地存档文件，不包含任何游戏/模组资源。
 
-## 现状（v0.3，Windows + Android）
+## 现状（v0.3.5.2，Windows + Android）
+
+v0.3.5.2 更新：**界面与报告全面改版**——应用改为深色现代 UI（步骤条、运行日志、报告速览图表）；HTML 报告改为渐变页头 + 指标卡 + 卡片化章节，**默认深色主题**，页面右下角浮动按钮可切换 深色 / 浅色 / 跟随系统（浏览器记忆），App 内可选"报告主题：深色 / 浅色"，命令行 `--theme dark|light|auto`。配色集中在 `packages/wb_render/lib/src/report_theme.dart`，想自定义改这两个颜色表即可。
 
 v0.3 更新：同一套 Flutter 代码新增 **Android 版**（CI 产出 APK）。
-
-v0.2 更新：
 
 v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `存档名·年份`）；人口等曲线覆盖**全历史**（合并各采样间隔表）；事件类型/生态/政体/账本/战争类型中文化；大事记按时间正序并标注到月；战争表附持续年数。
 
 - [x] 解码内核：`*.wbox`（zlib JSON）、`*.wbax`、`map.meta`、`map_stats.s3db`（SQLite）、`chronicle.dat`（头部）、模组 `vd_region3`（辖区表 + **像素级边界图**）、`chinesename.*`/`vd_ttl_*`/`vd_ledger_*` 字段
 - [x] 报告章节：总览 / 政治（君主更替史、账本）/ 战争 / 地理与辖区（真实边界地图、城市总表、殖民谱系）/ 瘟疫与健康 / 历史年表 / 附录（告警、口径）
-- [x] 渲染：HTML（手机自适应）+ Markdown + SVG
+- [x] 渲染：HTML（手机自适应，深色 / 浅色主题可切换、可自定义）+ Markdown + SVG
 - [x] 命令行版（纯 Dart，Linux/macOS/Windows 可直接跑）
 - [x] Flutter 应用：Windows 桌面版 + Android 手机版（同一代码，GitHub Actions 分别产出 exe 与 APK）
 - [ ] chronicle.dat（CHRN v4）主体解码
@@ -35,7 +35,7 @@ v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `
 ```bash
 cd apps/cli
 dart pub get
-dart run bin/wb_report.dart <存档目录或文件...> --out out
+dart run bin/wb_report.dart <存档目录或文件...> --out out --theme dark   # 主题 dark（默认）/ light / auto
 # 输出 out/<存档名>/报告.html、报告.md、assets/*.svg
 ```
 
@@ -47,9 +47,9 @@ packages/wb_decoder   解码层（纯 Dart，无 UI）——规格见 docs/字�
 packages/wb_model      WorldSnapshot 统一数据模型
 packages/wb_analysis  分析器 → 章节 + 图表规格
 packages/wb_render    HTML / Markdown / SVG 渲染
-apps/cli              命令行
-apps/desktop          Flutter 应用（Windows + Android 同一套代码）
-apps/desktop          Flutter 应用（Windows 先行；Android 复用同一套 UI）
+apps/cli              命令行（含 bin/export_theme.dart 导出主题 CSS）
+apps/desktop          Flutter 应用（Windows + Android 同一套代码；界面在 lib/ui/）
+docs/preview          界面与报告预览页（仅供核对视觉效果）
 docs/字段字典.md       存档格式与字段可信度（解码层唯一规格来源）
 docs/开发计划.md       总体计划
 ```

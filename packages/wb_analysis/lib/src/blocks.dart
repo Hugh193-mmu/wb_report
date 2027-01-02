@@ -86,12 +86,15 @@ class Chapter {
 }
 
 class Report {
-  const Report({required this.title, required this.generatedAt, required this.year, required this.chapters, required this.snapshotLabel});
+  const Report({required this.title, required this.generatedAt, required this.year, required this.chapters, required this.snapshotLabel, this.highlights = const []});
   final String title;
   final DateTime generatedAt;
   final int year;
   final List<Chapter> chapters;
   final String snapshotLabel;
+
+  /// 页头指标卡（如"国家 7 / 人口 1234 / 战争 9"）。渲染层自行决定怎么展示。
+  final List<({String label, String value})> highlights;
 }
 
 /// 小工具
@@ -116,7 +119,7 @@ class Fmt {
   static int ModYears(num ticks) => (ticks / 60).round();
 
   /// 工具版本号（报告页眉/页脚用）。
-  static const String version = '0.3.5';
+  static const String version = '0.3.5.2';
 
   /// 事件时间：60 ticks = 1 年，按每月 5 ticks 折算"年·月"（近似，1 tick ≈ 6 天）。
   static String date(num ticks) {
