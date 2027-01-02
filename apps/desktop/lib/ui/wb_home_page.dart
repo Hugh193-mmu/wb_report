@@ -53,9 +53,33 @@ class _WbHomePageState extends State<WbHomePage> {
 
   Future<void> _add(List<String> paths) async {
     setState(() => _paths.addAll(paths));
-    final bundles = await ReportService.resolve(_paths);
-    setState(() => _bundles = bundles);
-    _say('已识别 ${bundles.length} 个存档：${bundles.map((b) => b.label).join('、')}');
+    await _refreshBundles('已识别');
+  }
+
+  /// 移除一个已选路径，重新识别；已生成的结果与所选存档保持一致（一并清掉）。
+  Future<void> _remove(String path) async {
+    setState(() => _paths.remove(path));
+    await _refreshBundles('已移除 ${_baseName(path)}，');
+  }
+
+  /// 一键清空已选：回到"请先选择存档"的初始状态（结果卡片/日志一并清掉）。
+  Future<void> _clearAll() async {
+    setState(() {
+      _paths.clear();
+      _bundles = [];
+      _results = [];
+      _log.clear();
+    });
+    _say('已清空已选，当前识别 0 个存档');
+  }
+
+  Future<void> _refreshBundles(String prefix) async {
+    final bundles = _paths.isEmpty ? <SaveBundle>[] : await ReportService.resolve(_paths);
+    setState(() {
+      _bundles = bundles;
+      _results = []; // 选择变了，旧结果不再对应
+    });
+    _say('$prefix${prefix == '已识别' ? '' : ' '}当前识别 ${bundles.length} 个存档${bundles.isEmpty ? '' : '：${bundles.map((b) => b.label).join('、')}'}');
   }
 
   Future<void> _generate() async {
@@ -238,7 +262,7 @@ class _WbHomePageState extends State<WbHomePage> {
           WbDropZone(
             highlight: _bundles.isNotEmpty,
             icon: Icons.cloud_upload_outlined,
-            title: _bundles.isEmpty ? (wbIsAndroid ? '选择 WorldBox 导出的存档文件' : '选择存档文件或文件夹') : '已识别 ${_bundles.length} 个存档，可继续添加',
+            title: _bundles.isEmpty ? (wbIsAndroid ? '选择 WorldBox 导出的存档文件' : '选择存档文件或文件夹') : '已识别 ${_bundles.length} 个存档，可继续添加；点标签上的 × 可移除',
             subtitle: wbIsAndroid
                 ? '在同一次导出里把 map.wbox（或 .wbax）与 map_stats.s3db 一起选中（可多选）；同一世界的多次导出会按年份自动配对'
                 : '支持 map.wbox（或 .wbax）与 map_stats.s3db 成对选择；同一世界的多次导出会按年份自动配对',
@@ -266,8 +290,22 @@ class _WbHomePageState extends State<WbHomePage> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                for (final p in _paths) WbTag(label: _baseName(p), icon: Icons.insert_drive_file_outlined),
+                for (final p in _paths)
+                  WbTag(
+                    key: ValueKey(p),
+                    label: _baseName(p),
+                    icon: Icons.insert_drive_file_outlined,
+                    onRemove: _busy ? null : () => _remove(p),
+                    onRemoveLong: '移除 ${_baseName(p)}',
+                  ),
+                WbGhostButton(
+                  label: '清空已选',
+                  icon: Icons.delete_sweep_outlined,
+                  color: WbColors.danger,
+                  onPressed: _busy ? null : _clearAll,
+                ),
               ],
             ),
           ],
@@ -285,7 +323,7 @@ class _WbHomePageState extends State<WbHomePage> {
             icon: Icons.auto_awesome,
             label: _busy
                 ? '正在解码并生成…'
-                : (_bundles.isEmpty ? '生成报告（请先选择存档）' : '一键生成世界报告（${_bundles.length} 个存档）'),
+                : (_bundles.isEmpty ? (_paths.isEmpty ? '生成报告（请先选择存档）' : '生成报告（已选文件未能配对出存档，请检查是否同时选了 map.wbox 与 map_stats.s3db）') : '一键生成世界报告（${_bundles.length} 个存档）'),
             onPressed: _busy || _bundles.isEmpty ? null : _generate,
           ),
           if (_busy) ...<Widget>[

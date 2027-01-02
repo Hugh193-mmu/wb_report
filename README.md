@@ -4,7 +4,9 @@
 
 > 非官方工具，仅读取本地存档文件，不包含任何游戏/模组资源。
 
-## 现状（v0.3.6，Windows + Android）
+## 现状（v0.3.7，Windows + Android）
+
+v0.3.7 更新：**修复 Windows 桌面版选完存档后无反应**（路径归一化走 Uri 把盘符当成 "c URI"，现改为 dart:io 解析，并加回归测试）；修复存档目录里的 `preview.png` 缩略图识别不到；修复 Markdown 报告里 note 显示成 `Instance of 'TableBlock'.note`；桌面端已选存档标签可点 × 移除，新增「清空已选」，结果与所选存档保持一致。CI：推 `v*` tag 自动把 Windows zip 与 Android APK 挂到 GitHub Release（`contents: write` 仅给两个构建 job），手动触发可填 `release_tag` 指定挂到哪个 Release。
 
 v0.3.6 更新：**内容补齐**（参考同类工具的内容口径）——新增「家族与人种」章节（氏族、人种构成、名人档案）；政治章节新增历代统治者（原版 past_rulers，所有国家）与已灭亡国家（统计库 KingdomData）；总览新增世界累计统计与死因分布；附录新增「数据自检与口径」（sex 编码、姓氏/家族/文化/宗教/语言/人种继承方向自动核对）。CLI 新增 `--list`（列存档）、`--json`（导出结构化数据）、`--full`（不截断长表）；旧版（v13/16）存档给出明确提示。版本号 v0.3.6（暂定，发布前可改）。
 

@@ -384,13 +384,15 @@ class WbStatTile extends StatelessWidget {
   }
 }
 
-/// 小标签。
+/// 小标签；可选 [onRemove] 显示 × 按钮（用于"移除已选"）。
 class WbTag extends StatelessWidget {
-  const WbTag({super.key, required this.label, this.color, this.icon});
+  const WbTag({super.key, required this.label, this.color, this.icon, this.onRemove, this.onRemoveLong});
 
   final String label;
   final Color? color;
   final IconData? icon;
+  final VoidCallback? onRemove;
+  final String? onRemoveLong;
 
   @override
   Widget build(BuildContext context) {
@@ -410,6 +412,17 @@ class WbTag extends StatelessWidget {
             const SizedBox(width: 5),
           ],
           Text(label, style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w500)),
+          if (onRemove != null) ...<Widget>[
+            const SizedBox(width: 4),
+            InkWell(
+              onTap: onRemove,
+              borderRadius: BorderRadius.circular(WbRadii.pill),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(Icons.close, size: 14, color: c, semanticLabel: onRemoveLong ?? '移除'),
+              ),
+            ),
+          ],
         ],
       ),
     );

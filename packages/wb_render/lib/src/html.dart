@@ -214,7 +214,7 @@ class HtmlRender {
           for (final row in b.rows) {
             sb.writeln('| ${row.map((v) => (v == null || v == '') ? '—' : '$v'.replaceAll('|', '／')).join(' | ')} |');
           }
-          if (b.note != null) sb.writeln('\n*$b.note*');
+          if (b.note != null) sb.writeln('\n>${b.note}\n');
           sb.writeln();
         } else if (b is ChartLine || b is ChartBar || b is ChartPie || b is MapBlock) {
           n++;
@@ -222,7 +222,7 @@ class HtmlRender {
           File('${assets.path}/$name').writeAsStringSync(chart(b, s));
           final title = switch (b) { ChartLine e => e.title, ChartBar e => e.title, ChartPie e => e.title, MapBlock e => e.title, _ => '' };
           sb.writeln('![${title.replaceAll('[', '(').replaceAll(']', ')')}](assets/$name)\n');
-          if (b is MapBlock && b.note != null) sb.writeln('*$b.note*\n');
+          if (b is MapBlock && b.note != null) sb.writeln('> ${b.note}\n');
         }
       }
     }

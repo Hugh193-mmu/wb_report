@@ -33,13 +33,13 @@ class SaveBundle {
     final files = <String>[];
     final seen = <String>{};
     for (final p0 in inputs) {
-      final p = _norm(p0);
+      final p = normalizePath(p0);
       final e = FileSystemEntity.typeSync(p);
       if (e == FileSystemEntityType.directory) {
         // 递归扫描：用户常把每次导出放在各自的子文件夹里
         for (final f in Directory(p).listSync(recursive: true)) {
           if (!FileSystemEntity.isFileSync(f.path)) continue;
-          final n = _norm(f.path);
+          final n = normalizePath(f.path);
           if (seen.add(n)) files.add(n);
         }
       } else if (e == FileSystemEntityType.file && seen.add(p)) {
@@ -119,7 +119,19 @@ class SaveBundle {
     return out;
   }
 
-  static String _norm(String p) => Uri.base.resolve(p).toFilePath();
+  /// 路径归一化：相对路径按进程工作目录补全为绝对路径。
+  ///
+  /// 不能走 `Uri.base.resolve(p).toFilePath()`：Windows 文件对话框/`listSync` 返回的
+  /// `C:\Users\...` 会被 Uri 把盘符当成 scheme（"c URI"），`toFilePath` 直接抛
+  /// `Unsupported operation`，导致桌面端选完存档后永远识别不到。带盘符的绝对路径原样返回。
+  static String normalizePath(String p) {
+    final s = p.trim();
+    if (s.isEmpty) return s;
+    if (_windowsAbs.hasMatch(s)) return s; // C:\... 或 C:/...，或 UNC \\server\share
+    return File(s).isAbsolute ? s : File(s).absolute.path;
+  }
+
+  static final RegExp _windowsAbs = RegExp(r'^([A-Za-z]:[\\/]|\\\\)');
 
   static String _dir(String p) => p.replaceAll('\\', '/').split('/').reversed.skip(1).first;
 
@@ -136,7 +148,9 @@ class SaveBundle {
 
     // 缩略图优先小图（preview_small.png），其次 preview.png
     final previews = cluster.where((f) => f.kind == _Kind.preview && _dir(f.path) == _dir(map.path)).toList();
-    final preview = previews.isEmpty ? null : previews.firstWhere((f) => f.path.contains('_small'), orElse: () => previews.first);
+    final preview = previews.isEmpty
+        ? null
+        : previews.firstWhere((f) => f.path.toLowerCase().contains('small'), orElse: () => previews.first);
     return SaveBundle(
       metaPath: attach(_Kind.meta)?.path,
       mapPath: map.path,
@@ -283,6 +297,8 @@ _Kind? _classify(String path) {
   if (p.endsWith('_map_stats.s3db') || p.endsWith('.s3db')) return _Kind.stats;
   if (p.endsWith('_map.meta') || p.endsWith('.meta')) return _Kind.meta;
   if (p.endsWith('_chronicle.dat') || p.endsWith('chronicle.dat')) return _Kind.chronicle;
-  if (p.endsWith('_preview.png') || p.endsWith('_preview_small.png')) return _Kind.preview;
+  // 缩略图：游戏存档目录里就叫 preview.png / preview_small.png（无前缀），导出文件可能带随机前缀
+  final name = p.substring(p.lastIndexOf('/') + 1);
+  if (name == 'preview.png' || name == 'preview_small.png' || p.endsWith('_preview.png') || p.endsWith('_preview_small.png')) return _Kind.preview;
   return null;
 }
