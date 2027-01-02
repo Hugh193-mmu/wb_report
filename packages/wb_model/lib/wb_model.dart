@@ -39,7 +39,28 @@ class WorldSnapshot {
   late final List<Map<String, dynamic>> clans;
   late final List<Map<String, dynamic>> families;
   late final List<Map<String, dynamic>> subspecies;
+  late final List<Map<String, dynamic>> languages;
+  late final List<Map<String, dynamic>> armies;
+  late final List<Map<String, dynamic>> deadKingdoms; // 统计库 KingdomData 里已不在地图上的国家
+  late final List<Map<String, dynamic>> humans; // 纯人类单位（asset_id == human / *_human）
+  late final Map<int, Map<String, dynamic>> humansById;
   late final int population;
+
+  /// 世界累计统计（mapStats）：建国/灭国/战争/死因等。meta 与地图 JSON 里都可能有，优先 meta。
+  Map<String, dynamic>? get mapStats {
+    final a = meta?['mapStats'];
+    if (a is Map) return Map<String, dynamic>.from(a);
+    final b = world['mapStats'];
+    return b is Map ? Map<String, dynamic>.from(b) : null;
+  }
+
+  /// 是否旧版（v13/16）结构：没有 actors_data，单位在 actors[].status 里。目前不做完整解析。
+  bool get isLegacyLayout => !world.containsKey('actors_data') && world['actors'] is List;
+
+  static bool isHuman(Map a) {
+    final s = '${a['asset_id'] ?? a['assetID'] ?? a['statsID'] ?? ''}';
+    return s == 'human' || s == 'unit_human' || s.endsWith('_human');
+  }
 
   static WorldSnapshot load(SaveBundle bundle) {
     final guard = SchemaGuard();
@@ -88,6 +109,14 @@ class WorldSnapshot {
     clans = L('clans');
     families = L('families');
     subspecies = L('subspecies');
+    languages = L('languages');
+    armies = L('armies');
+    humans = actorsById.values.where(isHuman).toList();
+    humansById = {for (final h in humans) h['id'] as int: h};
+    deadKingdoms = [
+      for (final r in stats.all('KingdomData'))
+        if (!kingdomNames.containsKey(r['id'])) Map<String, dynamic>.from(r),
+    ];
     cityPopulation = {};
     kingdomPopulation = {};
     for (final a in actorsById.values) {
@@ -100,7 +129,26 @@ class WorldSnapshot {
   }
 
   // ---- 地名/人名 ----
-  String kingdomName(int? id) => kingdomNames[id] ?? '未知($id)';
+  String kingdomName(int? id) {
+    if (kingdomNames.containsKey(id)) return kingdomNames[id]!;
+    for (final d in deadKingdoms) {
+      if (d['id'] == id) return '${d['name'] ?? '无名'}（已灭亡）';
+    }
+    return '未知($id)';
+  }
+
+  /// 国家名（不带"已灭亡"后缀），用于表格。
+  String kingdomPlainName(int? id) {
+    if (kingdomNames.containsKey(id)) return kingdomNames[id]!;
+    for (final d in deadKingdoms) {
+      if (d['id'] == id) return '${d['name'] ?? '无名'}';
+    }
+    return '未知($id)';
+  }
+
+  String? clanName(int? id) => clans.where((c) => c['id'] == id).firstOrNull?['name'] as String?;
+  String? subspeciesName(int? id) => subspecies.where((c) => c['id'] == id).firstOrNull?['name'] as String?;
+  String? languageName(int? id) => languages.where((c) => c['id'] == id).firstOrNull?['name'] as String?;
   String cityName(int? id) => citiesById[id]?['name'] as String? ?? '未知($id)';
   String personName(int? id) => Mod.personName(actorsById[id]);
   String? religionName(int? id) {

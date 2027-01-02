@@ -206,7 +206,10 @@ class SvgCharts {
     }
     const w = 860.0;
     final cx = 190.0, cy = 172.0, r = 104.0, sw = 30.0;
-    final h = math.max(340.0, 56 + 28.0 * c.slices.length);
+    // 图例单行一项；超过 14 项时两列排布，避免图过高
+    final cols = c.slices.length > 14 ? 2 : 1;
+    final rows = (c.slices.length / cols).ceil();
+    final h = math.max(340.0, 56 + 30.0 * rows);
     final sb = StringBuffer();
     var a0 = -math.pi / 2;
     for (var i = 0; i < c.slices.length; i++) {
@@ -232,14 +235,16 @@ class SvgCharts {
     sb.write('<text class="wb-c-total" x="$cx" y="${cy - 2}" text-anchor="middle">${_fmt(total)}</text>');
     sb.write('<text class="wb-c-axis" x="$cx" y="${cy + 18}" text-anchor="middle">合计</text>');
     // 图例
-    final lx = 400.0;
     for (var i = 0; i < c.slices.length; i++) {
       final s = c.slices[i];
       final col = s.color ?? palette[i % palette.length];
-      final y = 58 + 28.0 * i;
-      sb.write('<rect x="$lx" y="${(y - 9).toStringAsFixed(1)}" width="12" height="12" rx="4" fill="$col"/>');
-      sb.write('<text class="wb-c-value" x="${lx + 20}" y="$y">${esc(s.name)}</text>');
-      sb.write('<text class="wb-c-axis" x="$lx" y="${(y + 15).toStringAsFixed(1)}">${_fmt(s.value)} · ${(s.value / total * 100).toStringAsFixed(1)}%</text>');
+      final colIdx = i ~/ rows;
+      final lx = 400.0 + colIdx * (440.0 / cols);
+      final y = 60 + 30.0 * (i % rows);
+      var name = s.name;
+      if (name.length > 22) name = '${name.substring(0, 21)}…';
+      sb.write('<rect x="${lx.toStringAsFixed(1)}" y="${(y - 10).toStringAsFixed(1)}" width="12" height="12" rx="4" fill="$col"/>');
+      sb.write('<text x="${(lx + 20).toStringAsFixed(1)}" y="${y.toStringAsFixed(1)}"><tspan class="wb-c-value">${esc(name)}</tspan><tspan class="wb-c-axis" dx="8">${_fmt(s.value)} · ${(s.value / total * 100).toStringAsFixed(1)}%</tspan></text>');
     }
     return _wrap(w, h, sb.toString(), title: c.title);
   }

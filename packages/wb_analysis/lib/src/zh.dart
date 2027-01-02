@@ -251,6 +251,41 @@ class Zh {
     return _fate[key] ?? key;
   }
 
+  /// 死因（mapStats.deaths_*）。
+  static const Map<String, String> _death = {
+    'weapon': '刀兵', 'age': '寿终', 'hunger': '饥饿', 'eaten': '被吃', 'fire': '火',
+    'explosion': '爆炸', 'gravity': '坠落', 'drowning': '溺水', 'water': '水淹',
+    'divine': '神罚', 'plague': '瘟疫', 'poison': '中毒', 'infection': '感染', 'tumor': '肿瘤',
+    'acid': '酸蚀', 'other': '其他', 'unknown': '未知',
+  };
+
+  static String death(String? key) {
+    if (key == null || key.isEmpty) return '未知';
+    return _death[key] ?? _fallback(key, const []);
+  }
+
+  /// 职业（actor.profession）。
+  static const Map<int, String> _profession = {0: '婴儿', 1: '其他', 2: '平民', 3: '国王', 4: '城主', 5: '士兵', 6: '队长', 7: '领袖'};
+
+  static String profession(Object? v) => v is int ? (_profession[v] ?? '职业$v') : '—';
+
+  /// 物种（subspecies.species_id / asset_id）。
+  static const Map<String, String> _species = {
+    'human': '人类', 'elf': '精灵', 'dwarf': '矮人', 'orc': '兽人', 'goblin': '哥布林',
+    'sheep': '羊', 'wolf': '狼', 'cat': '猫', 'rat': '鼠', 'fox': '狐', 'bear': '熊',
+    'beetle': '甲虫', 'rabbit': '兔', 'chicken': '鸡', 'crab': '蟹', 'ostrich': '鸵鸟',
+    'buffalo': '野牛', 'raccoon': '浣熊', 'rhino': '犀牛', 'fly': '蝇', 'grasshopper': '蝗',
+  };
+
+  static String species(Object? v) {
+    if (v == null) return '—';
+    final s = v.toString();
+    return _species[s] ?? _fallback(s, const []);
+  }
+
+  /// 四维属性（custom_data_float.warfare 等，1–5 左右；缺失为 —）。
+  static String stat(num? v) => v == null ? '—' : (v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1));
+
   /// 兜底：去前缀、下划线转空格，并附原键。
   static String _fallback(String key, List<String> prefixes) {
     var k = key;

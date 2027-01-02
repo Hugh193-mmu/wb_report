@@ -45,6 +45,10 @@ class SchemaGuard {
     final w = world['width'];
     final h = world['height'];
     if (w is! num || h is! num) warn('地图缺少 width/height');
+    if (!world.containsKey('actors_data') && world['actors'] is List) {
+      warn('这是旧版（v13/v16 及更早）存档结构：单位在 actors[].status 中，字段名也不同。'
+          '本工具目前只支持 v17+ 的 actors_data 结构，无法完整解析；请用游戏最新版本重新导出存档。');
+    }
   }
 
   Map<String, Object?> toJson() => {

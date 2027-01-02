@@ -5,3 +5,5 @@ export 'src/blocks.dart';
 export 'src/zh.dart';
 export 'src/analyzers.dart';
 export 'src/highlights.dart';
+export 'src/society.dart';
+export 'src/json_export.dart';

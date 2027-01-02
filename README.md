@@ -4,7 +4,9 @@
 
 > 非官方工具，仅读取本地存档文件，不包含任何游戏/模组资源。
 
-## 现状（v0.3.5.2，Windows + Android）
+## 现状（v0.3.6，Windows + Android）
+
+v0.3.6 更新：**内容补齐**（参考同类工具的内容口径）——新增「家族与人种」章节（氏族、人种构成、名人档案）；政治章节新增历代统治者（原版 past_rulers，所有国家）与已灭亡国家（统计库 KingdomData）；总览新增世界累计统计与死因分布；附录新增「数据自检与口径」（sex 编码、姓氏/家族/文化/宗教/语言/人种继承方向自动核对）。CLI 新增 `--list`（列存档）、`--json`（导出结构化数据）、`--full`（不截断长表）；旧版（v13/16）存档给出明确提示。版本号 v0.3.6（暂定，发布前可改）。
 
 v0.3.5.2 更新：**界面与报告全面改版**——应用改为深色现代 UI（步骤条、运行日志、报告速览图表）；HTML 报告改为渐变页头 + 指标卡 + 卡片化章节，**默认深色主题**，页面右下角浮动按钮可切换 深色 / 浅色 / 跟随系统（浏览器记忆），App 内可选"报告主题：深色 / 浅色"，命令行 `--theme dark|light|auto`。配色集中在 `packages/wb_render/lib/src/report_theme.dart`，想自定义改这两个颜色表即可。
 
@@ -18,7 +20,8 @@ v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `
 - [x] 命令行版（纯 Dart，Linux/macOS/Windows 可直接跑）
 - [x] Flutter 应用：Windows 桌面版 + Android 手机版（同一代码，GitHub Actions 分别产出 exe 与 APK）
 - [ ] chronicle.dat（CHRN v4）主体解码
-- [ ] 氏族/家族/人种章节、多存档对比、PDF
+- [x] 氏族 / 人种 / 名人档案、历代统治者、已灭亡国家、死因分布、数据自检（v0.3.6）
+- [ ] 家族（families）细表、联盟/外交原始字段、世界日志全量明细、多存档对比、PDF
 
 ## 使用
 
@@ -36,6 +39,8 @@ v0.2 更新：多存档不再互相覆盖（按文件夹/年份配对，输出 `
 cd apps/cli
 dart pub get
 dart run bin/wb_report.dart <存档目录或文件...> --out out --theme dark   # 主题 dark（默认）/ light / auto
+dart run bin/wb_report.dart <存档目录或文件...> --list                    # 只列出存档：年份 / 人口 / 国家数
+dart run bin/wb_report.dart <存档目录或文件...> --full --json            # 不截断长表；额外导出 报告.json
 # 输出 out/<存档名>/报告.html、报告.md、assets/*.svg
 ```
 
