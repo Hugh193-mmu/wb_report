@@ -1,7 +1,7 @@
 name: wb_report_app
 description: WorldBox 存档报告生成器（Windows 桌面 + Android 手机，一套 UI）。
 publish_to: none
-version: 0.3.7+9
+version: 0.3.8+10
 
 environment:
   sdk: ^3.5.0

@@ -4,7 +4,9 @@
 
 > 非官方工具，仅读取本地存档文件，不包含任何游戏/模组资源。
 
-## 现状（v0.3.7，Windows + Android）
+## 现状（v0.3.8，Windows + Android）
+
+v0.3.8 更新：Windows 桌面版去掉无效的"分享 HTML"按钮（绿色版 Win32 程序没有包身份，系统 Share 面板弹不出来），改为「打开文件所在位置」——在资源管理器里选中 报告.html，再自行拖进 QQ / 微信 / 邮件；Android 端保持「分享 HTML」不变。
 
 v0.3.7 更新：**修复 Windows 桌面版选完存档后无反应**（路径归一化走 Uri 把盘符当成 "c URI"，现改为 dart:io 解析，并加回归测试）；修复存档目录里的 `preview.png` 缩略图识别不到；修复 Markdown 报告里 note 显示成 `Instance of 'TableBlock'.note`；桌面端已选存档标签可点 × 移除，新增「清空已选」，结果与所选存档保持一致。CI：推 `v*` tag 自动把 Windows zip 与 Android APK 挂到 GitHub Release（`contents: write` 仅给两个构建 job），手动触发可填 `release_tag` 指定挂到哪个 Release。
 

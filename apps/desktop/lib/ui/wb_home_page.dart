@@ -110,6 +110,28 @@ class _WbHomePageState extends State<WbHomePage> {
 
   Future<void> _share(GenerateResult r) => Share.shareXFiles([XFile(r.htmlPath!)], text: '世界报告 · ${r.year} 年');
 
+  /// Windows：用资源管理器打开报告所在文件夹并选中 报告.html。
+  /// 绿色版 Win32 程序没有包身份，系统 Share 面板弹不出来（share_plus 在 Windows 上也会静默失败），
+  /// 所以桌面端不提供"分享"，改为定位文件，用户自己拖进 QQ / 微信 / 邮件即可。
+  Future<void> _showInFolder(GenerateResult r) async {
+    final p = r.htmlPath;
+    if (p == null) return;
+    try {
+      // /select,"<路径>" 需要把引号原样交给 explorer，所以走 shell 而不是参数列表（路径含中文/空格）
+      await Process.run('explorer.exe /select,"$p"', <String>[], runInShell: true);
+      _say('已在资源管理器中定位：$p');
+    } catch (e) {
+      _say('无法打开资源管理器（$e），改为打开报告所在文件夹');
+      final i = p.lastIndexOf(Platform.pathSeparator);
+      final dir = i <= 0 ? p : p.substring(0, i);
+      try {
+        await Process.run('explorer.exe', <String>[dir]);
+      } catch (e2) {
+        _say('打开文件夹也失败：$e2');
+      }
+    }
+  }
+
   /// 当前步骤：0 选存档 / 1 解码分析 / 2 生成报告。
   int get _stage {
     if (_busy) return 1;
@@ -431,7 +453,10 @@ class _WbHomePageState extends State<WbHomePage> {
                 runSpacing: 8,
                 children: <Widget>[
                   WbSecondaryButton(label: '打开报告', icon: Icons.open_in_new, onPressed: () => _open(r)),
-                  WbGhostButton(label: '分享 HTML', icon: Icons.share, onPressed: () => _share(r)),
+                  if (wbIsAndroid)
+                    WbGhostButton(label: '分享 HTML', icon: Icons.share, onPressed: () => _share(r))
+                  else
+                    WbGhostButton(label: '打开文件所在位置', icon: Icons.folder_open, onPressed: () => _showInFolder(r)),
                 ],
               ),
               if (r.charts.isNotEmpty) ...<Widget>[
@@ -540,8 +565,10 @@ class _WbHomePageState extends State<WbHomePage> {
           ),
           _guideStep(
             3,
-            '打开 / 分享',
-            '生成完成后可直接打开 HTML 报告（深色 / 浅色可切换），或分享给好友。报告默认深色主题，可在上方选择浅色。',
+            wbIsAndroid ? '打开 / 分享' : '打开 / 定位文件',
+            wbIsAndroid
+                ? '生成完成后可直接打开 HTML 报告（深色 / 浅色可切换），或分享给好友。报告默认深色主题，可在上方选择浅色。'
+                : '生成完成后可直接打开 HTML 报告（深色 / 浅色可切换），或点"打开文件所在位置"在资源管理器里选中它，再拖进 QQ / 微信 / 邮件。',
           ),
           const SizedBox(height: 14),
           WbAlertCard(
